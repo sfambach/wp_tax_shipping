@@ -81,7 +81,7 @@ final class ShippingPage
 
     public function render(): string
     {
-        if (! current_user_can(\Taxmod\WordPress\Rights::SHIP)) {
+        if (! current_user_can(ShippingRights::SHIP)) {
             return '';
         }
 
@@ -856,7 +856,7 @@ final class ShippingPage
 
     private static function allowed(): void
     {
-        if (! current_user_can(\Taxmod\WordPress\Rights::SHIP)) {
+        if (! current_user_can(ShippingRights::SHIP)) {
             ListPage::fail(__('Keine Berechtigung.', 'taxmod-shipping'), self::url());
         }
     }

@@ -18,6 +18,7 @@ require rtrim($modeller, '/') . '/scripts/dev/lib/no-write.php';
 require __DIR__ . '/../../vendor/autoload.php';
 
 use Taxmod\WordPress\Rights;
+use TaxmodShipping\WordPress\ShippingRights;
 
 $bad = 0;
 $pruefe = static function (bool $ok, string $what) use (&$bad): void {
@@ -34,14 +35,15 @@ foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__ . 
 $pruefe($old === 0, "no old right left in src ($old)");
 
 $pages = array_column((array) apply_filters('taxmod_logistics_pages', []), 'capability', 'area');
-$pruefe(($pages['outbound'] ?? '') === Rights::SHIP, 'the shipping page asks ship');
+$pruefe(($pages['outbound'] ?? '') === ShippingRights::SHIP, 'the shipping page asks ship');
 $pruefe(($pages['settings'] ?? '') === Rights::CONFIGURE, 'the shipping settings ask configure');
 
 Rights::ensureRoles();
 $user   = static fn (string $login, string $role): int => (int) wp_insert_user(['user_login' => $login, 'user_pass' => wp_generate_password(), 'role' => $role]);
 $seller = $user('__vr_sales', 'taxmod_sales');
 $stock  = $user('__vr_stock', 'taxmod_stock');
-$pruefe(user_can($seller, Rights::SHIP) && ! user_can($stock, Rights::SHIP), 'the sales role ships, the stock role does not');
+$pruefe(user_can($seller, ShippingRights::SHIP) && ! user_can($stock, ShippingRights::SHIP), 'the sales role ships, the stock role does not');
+$pruefe(isset(Rights::all()[ShippingRights::SHIP]), 'D-1632: the right «Versand» comes from this module');
 
 echo $bad === 0 ? "\nAll green.\n" : "\n$bad failed.\n";
 exit($bad === 0 ? 0 : 1);

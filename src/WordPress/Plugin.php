@@ -21,7 +21,7 @@ use Taxmod\WordPress\Admin\ListPage;
  */
 final class Plugin
 {
-    public const VERSION      = '0.0.18';
+    public const VERSION      = '0.0.19';
     public const MIN_MODELLER = '0.2.237';
     public const SLUG         = 'taxmod-versand';
     public const SETTINGS     = 'taxmod-versand-einstellungen';
@@ -47,6 +47,8 @@ final class Plugin
                 return;
             }
 
+            // D-1632: the right «Versand» is this module's, not the modeller's.
+            ShippingRights::boot();
             add_filter('taxmod_logistics_pages', self::pages(...));
             Contacts::register();
             LetterPrices::register();
@@ -72,7 +74,7 @@ final class Plugin
      */
     public static function pages(array $pages): array
     {
-        $pages[] = ['slug' => self::SLUG, 'label' => __('Versand', 'taxmod-shipping'), 'area' => 'outbound', 'capability' => \Taxmod\WordPress\Rights::SHIP,
+        $pages[] = ['slug' => self::SLUG, 'label' => __('Versand', 'taxmod-shipping'), 'area' => 'outbound', 'capability' => ShippingRights::SHIP,
             'render' => static fn (): string => (new ShippingPage())->render()];
         $pages[] = ['slug' => self::SETTINGS, 'label' => __('Versand', 'taxmod-shipping'), 'area' => 'settings', 'capability' => \Taxmod\WordPress\Rights::CONFIGURE,
             'render' => static fn (): string => (new SettingsPage())->render()];

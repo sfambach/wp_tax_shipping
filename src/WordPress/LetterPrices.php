@@ -53,7 +53,7 @@ final class LetterPrices
     private static function offers(Parcel $parcel): array
     {
         $r = ShipmentStore::roles();
-        $door = new ModelDoor();
+        $door = ModelDoor::shared();
         $records = $door->records($r->optional('letter_product'));
         $parts = [];
         foreach ($records as $values) {

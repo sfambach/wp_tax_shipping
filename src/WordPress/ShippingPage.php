@@ -742,7 +742,7 @@ final class ShippingPage
             throw new ShippingError(__('An deinem Arbeitsplatz steht kein Drucker: unter Einstellungen › Druck › Arbeitsplätze einen zuordnen und ihn unter Benutzereinstellungen wählen.', 'taxmod-shipping'));
         }
 
-        (new ModelDoor())->queuePrint($this->label($purchase, $number), 'versand-' . $purchase->rate->carrier, $number, strtoupper($purchase->rate->carrier) . ' ' . $number, 1, ['queue' => $queue]);
+        ModelDoor::shared()->queuePrint($this->label($purchase, $number), 'versand-' . $purchase->rate->carrier, $number, strtoupper($purchase->rate->carrier) . ' ' . $number, 1, ['queue' => $queue]);
 
         return self::url();
     }

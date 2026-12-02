@@ -37,7 +37,7 @@ final class ParcelControls
     {
         $posted = $source[self::PREFIX] ?? null;
 
-        return is_array($posted) ? (new ModelDoor())->typed(ShipmentStore::roles()->node('shipment'), wp_unslash($posted)) : [];
+        return is_array($posted) ? ModelDoor::shared()->typed(ShipmentStore::roles()->node('shipment'), wp_unslash($posted)) : [];
     }
 
     /**
@@ -51,7 +51,7 @@ final class ParcelControls
         $r = ShipmentStore::roles();
         $weight = $r->field('shipment_weight');
         $dimension = $r->field('shipment_dimension');
-        $controls = (new ModelDoor())->controls($r->node('shipment'), [$weight, $dimension], self::PREFIX, '', 0, $parts);
+        $controls = ModelDoor::shared()->controls($r->node('shipment'), [$weight, $dimension], self::PREFIX, '', 0, $parts);
 
         return ['weight' => $controls[$weight] ?? '', 'dimension' => $controls[$dimension] ?? ''];
     }

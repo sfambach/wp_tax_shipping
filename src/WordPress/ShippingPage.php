@@ -348,10 +348,6 @@ final class ShippingPage
         $formId = $switch . '-form';
         $field = static fn (string $name, string $label): string => '<label style="display:block;margin:.3em 0"><span style="display:inline-block;width:9em">' . esc_html($label) . '</span>'
             . ListPage::field($name === 'email' ? InputKind::Email : InputKind::Line, 'receiver[' . $name . ']', '', ['form' => $formId, 'size' => '24']) . '</label>';
-        $contacts = '<option value="0">' . esc_html__('— neuer Kontakt, unten eintragen —', 'taxmod-shipping') . '</option>';
-        foreach ($this->contactNames() as $id => $name) {
-            $contacts .= '<option value="' . esc_attr((string) $id) . '">' . esc_html($name) . '</option>';
-        }
         $hidden = '';
         foreach ($parcel->toArray() as $name => $value) {
             $hidden .= '<input type="hidden" name="' . esc_attr($name) . '" value="' . esc_attr((string) $value) . '">';
@@ -375,8 +371,9 @@ final class ShippingPage
                 $rate->name,
                 self::euro($rate->priceCents)
             )) . '</p>')
-            . '<label style="display:block;margin:.3em 0"><span style="display:inline-block;width:9em">' . esc_html__('Empfänger', 'taxmod-shipping') . '</span>'
-            . '<select name="receiver_contact" form="' . esc_attr($formId) . '" style="width:16em">' . $contacts . '</select></label>'
+            // D-1508: a receiver is a contact, chosen with the record chooser; none chosen means «new contact, typed below».
+            . '<div style="margin:.3em 0"><span style="display:inline-block;width:9em">' . esc_html__('Empfänger', 'taxmod-shipping') . '</span>'
+            . RecordPick::field('receiver_contact', (new Contacts())->pickTree(), null, $formId) . '</div>'
             . $field('name', __('Name', 'taxmod-shipping'))
             . $field('street', __('Straße', 'taxmod-shipping')) . $field('number', __('Hausnummer', 'taxmod-shipping'))
             . $field('postal_code', __('PLZ', 'taxmod-shipping')) . $field('city', __('Ort', 'taxmod-shipping'))
@@ -835,14 +832,6 @@ final class ShippingPage
         }
 
         return $number;
-    }
-
-    /** @return array<int, string> */
-    private function contactNames(): array
-    {
-        static $names = null;
-
-        return $names ??= (new Contacts())->names();
     }
 
     private function purchaseFromPost(string $action): Purchase

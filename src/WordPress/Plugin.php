@@ -21,8 +21,8 @@ use Taxmod\WordPress\Admin\ListPage;
  */
 final class Plugin
 {
-    public const VERSION      = '0.0.19';
-    public const MIN_MODELLER = '0.2.237';
+    public const VERSION      = '0.0.20';
+    public const MIN_MODELLER = '0.2.295';
     public const SLUG         = 'taxmod-versand';
     public const SETTINGS     = 'taxmod-versand-einstellungen';
 

@@ -111,6 +111,6 @@ final class PackagingStore
 
     private function door(): ModelDoor
     {
-        return $this->door ??= new ModelDoor();
+        return $this->door ??= ModelDoor::shared();
     }
 }

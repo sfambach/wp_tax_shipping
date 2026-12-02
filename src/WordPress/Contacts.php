@@ -73,7 +73,7 @@ final class Contacts
     /** @throws ShippingError */
     public function address(int $contact): Address
     {
-        $door = new ModelDoor();
+        $door = ModelDoor::shared();
 
         return (new ContactAddress($this->fields()))->of($contact, static fn (array $ids): array => $door->valuesOf($ids));
     }
@@ -127,7 +127,7 @@ final class Contacts
             return $this->read = ['tree' => [], 'contacts' => []];
         }
 
-        $door = new ModelDoor();
+        $door = ModelDoor::shared();
         $tree = $door->tree($root);
         $nodeOf = $door->recordsOf(array_keys($tree), 5000);
         $fields = $this->fields();

@@ -41,7 +41,7 @@ final class Countries
     {
         if ($this->codes === null) {
             $nodes = array_diff(array_keys($this->tree()), [$this->root()]);
-            $this->codes = CountryCodes::of($nodes === [] ? [] : (new ModelDoor())->symbolsOf(array_values($nodes)));
+            $this->codes = CountryCodes::of($nodes === [] ? [] : ModelDoor::shared()->symbolsOf(array_values($nodes)));
         }
 
         return $this->codes;
@@ -67,6 +67,6 @@ final class Countries
     {
         $root = $this->root();
 
-        return $this->tree ??= $root === 0 ? [] : (new ModelDoor())->tree($root, self::DEPTH);
+        return $this->tree ??= $root === 0 ? [] : ModelDoor::shared()->tree($root, self::DEPTH);
     }
 }

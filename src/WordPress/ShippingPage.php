@@ -195,7 +195,8 @@ final class ShippingPage
         $values = [];
         foreach (self::PARCEL_FIELDS as $field) {
             $raw = isset($source[$field]) ? sanitize_text_field(wp_unslash((string) $source[$field])) : '';
-            $values[$field] = $raw === '' ? null : (is_numeric(str_replace(',', '.', $raw)) ? (int) ceil((float) str_replace(',', '.', $raw)) : -1);
+            $typed = DecimalText::typed($raw);
+            $values[$field] = $typed !== null ? (int) ceil((float) $typed) : (trim($raw) === '' ? null : -1);
         }
 
         if (array_filter($values, static fn (?int $v): bool => $v !== null) === []) {

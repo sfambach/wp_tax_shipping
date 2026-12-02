@@ -2,6 +2,8 @@
 
 namespace TaxmodShipping\Core;
 
+use Taxmod\Core\Renderer\DecimalText;
+
 /**
  * Letter postage from the price list in the model (D-1506): every product whose limits the parcel keeps becomes an offer
  * of the carrier `post`. It is bought in the Post's own shop — this module only links there and records the purchase
@@ -26,7 +28,7 @@ final class LetterRates
             $text = static fn (string $role): string => trim((string) (($values[$r->optional($role)] ?? [])[0] ?? ''));
             $part = static fn (string $role): array => $parts[(int) (($values[$r->optional($role)] ?? [])[0] ?? 0)] ?? [];
             $price = $part('letter_price');
-            $cents = (int) round(((float) str_replace(',', '.', (string) (($price[$r->field('money_amount')] ?? [])[0] ?? '0'))) * 100);
+            $cents = (int) round(((float) DecimalText::typed((string) (($price[$r->field('money_amount')] ?? [])[0] ?? '0'))) * 100);
             $limits = [Packagings::scaled($r, $part('letter_max_length'), -3), Packagings::scaled($r, $part('letter_max_width'), -3), Packagings::scaled($r, $part('letter_max_height'), -3)];
             $shop = $text('letter_shop_url');
 

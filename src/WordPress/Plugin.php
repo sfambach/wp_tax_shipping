@@ -22,7 +22,7 @@ use Taxmod\WordPress\Admin\ListPage;
 final class Plugin
 {
     public const VERSION      = '0.0.20';
-    public const MIN_MODELLER = '0.2.295';
+    public const MIN_MODELLER = '0.2.303'; // R1 (D-1501): DecimalText::typed
     public const SLUG         = 'taxmod-versand';
     public const SETTINGS     = 'taxmod-versand-einstellungen';
 

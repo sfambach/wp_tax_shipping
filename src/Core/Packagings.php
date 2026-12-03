@@ -2,6 +2,8 @@
 
 namespace TaxmodShipping\Core;
 
+use Taxmod\Core\Renderer\DecimalText;
+
 /**
  * The materials of «Versandverpackungen» read as templates (D-1505). Weights are unit values (D-1497), the edges unit values
  * inside one «Abmessung» (D-1532): an amount with an optional prefix; the field says the unit (centimetre, gram), the prefix scales it.
@@ -48,7 +50,7 @@ final class Packagings
      */
     public static function scaled(ShipmentRoles $r, array $part, int $base): int
     {
-        $amount = (float) str_replace(',', '.', (string) (($part[$r->field('money_amount')] ?? [])[0] ?? '0'));
+        $amount = (float) DecimalText::typed((string) (($part[$r->field('money_amount')] ?? [])[0] ?? '0'));
         $prefix = (int) (($part[$r->field('unit_prefix')] ?? [])[0] ?? 0);
         $exponent = match (true) {
             $prefix === 0                            => 0,

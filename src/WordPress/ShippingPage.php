@@ -295,7 +295,7 @@ final class ShippingPage
                 ...$templateRow,
                 ...$sizeRows,
                 $countryRow,
-            ], '<button type="submit" class="button button-primary">' . ListPage::icon('search', __('Tarife vergleichen', 'taxmod-shipping')) . ' ' . esc_html__('Tarife vergleichen', 'taxmod-shipping') . '</button>'
+            ], ListPage::button(__('Tarife vergleichen', 'taxmod-shipping'), primary: true, icon: 'search')
                 . ($stamp ? ' ' . $this->stampDialog() : ''))
             . '</form>';
     }
@@ -361,8 +361,7 @@ final class ShippingPage
                 __('%1$s für %2$s: Die Marke kaufst du im Shop der Post (dort auch mit PayPal). Danach hier eintragen; hier fließt kein Geld.', 'taxmod-shipping'),
                 $rate->name,
                 self::euro($rate->priceCents)
-            )) . '</p><p><a class="button" href="' . esc_url($rate->shopUrl) . '" target="_blank" rel="noopener noreferrer">' . ListPage::icon('external', __('Shop der Post öffnen', 'taxmod-shipping')) . ' '
-                . esc_html__('Shop der Post öffnen', 'taxmod-shipping') . '</a></p>'
+            )) . '</p><p>' . ListPage::button(__('Shop der Post öffnen', 'taxmod-shipping'), $rate->shopUrl, attributes: ['target' => '_blank', 'rel' => 'noopener noreferrer'], icon: 'external') . '</p>'
                 . '<label style="display:block;margin:.3em 0"><span style="display:inline-block;width:9em">' . esc_html__('Sendungsnummer', 'taxmod-shipping') . '</span>'
                 . ListPage::field(InputKind::Line, 'number', '', ['form' => $formId, 'size' => '24', 'placeholder' => __('falls vorhanden', 'taxmod-shipping')]) . '</label>'
             : '<p>' . esc_html(sprintf(
@@ -444,14 +443,14 @@ final class ShippingPage
                     '',
                     esc_html__('offen (aus Mail)', 'taxmod-shipping'),
                     '',
-                    '<button type="button" class="button taxmod-square" data-taxship-mail-pdf="' . esc_url($pdf) . '" data-taxship-mail-cart="' . esc_attr($mail['cart']) . '" data-taxship-mail-carrier="' . esc_attr($mail['carrier']) . '" title="' . esc_attr__('Sendung anlegen und drucken', 'taxmod-shipping') . '">'
-                        . ListPage::icon('upload', __('Sendung anlegen und drucken', 'taxmod-shipping')) . '</button>',
+                    ListPage::iconButton('upload', __('Sendung anlegen und drucken', 'taxmod-shipping'), action: 'taxship-mail-pdf',
+                        attributes: ['data-taxship-mail-pdf' => esc_url_raw($pdf), 'data-taxship-mail-cart' => $mail['cart'], 'data-taxship-mail-carrier' => $mail['carrier']]),
                 ];
             }
         }
 
         $more = $limit !== null && count($all) > $limit
-            ? '<p><a class="button" href="' . esc_url(self::url(['view' => 'labels'])) . '">' . esc_html(sprintf(/* translators: %d: count */ __('Alle %d Etiketten', 'taxmod-shipping'), count($all))) . '</a></p>'
+            ? '<p>' . ListPage::button(sprintf(/* translators: %d: count */ __('Alle %d Etiketten', 'taxmod-shipping'), count($all)), self::url(['view' => 'labels'])) . '</p>'
             : '';
 
         return ListPage::grid(
@@ -482,12 +481,11 @@ final class ShippingPage
         $post = static fn (string $action, string $icon, string $label, string $extra = ''): string => '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" style="display:inline">'
             . wp_nonce_field($action . $purchase->id, '_wpnonce', true, false)
             . '<input type="hidden" name="action" value="' . esc_attr($action) . '"><input type="hidden" name="purchase" value="' . esc_attr($purchase->id) . '">' . $extra
-            . '<button type="submit" class="button taxmod-square" title="' . esc_attr($label) . '">' . ListPage::icon($icon, $label) . '</button></form>';
+            . ListPage::iconButton($icon, $label) . '</form>';
         $html = '';
 
         if (! $purchase->isPaid() && $purchase->payUrl !== '') {
-            $html .= '<a class="button button-primary taxmod-square" href="' . esc_url($purchase->payUrl) . '" target="_blank" rel="noopener" title="' . esc_attr__('Beim Dienst bezahlen', 'taxmod-shipping') . '">'
-                . ListPage::icon('money-alt', __('Beim Dienst bezahlen', 'taxmod-shipping')) . '</a> ';
+            $html .= ListPage::iconButton('money-alt', __('Beim Dienst bezahlen', 'taxmod-shipping'), $purchase->payUrl, attributes: ['target' => '_blank', 'rel' => 'noopener']) . ' ';
         }
 
         $html .= $post(self::STATUS, 'update', __('Stand abfragen', 'taxmod-shipping')) . ' ';
@@ -495,8 +493,8 @@ final class ShippingPage
         // D-1513: a kept stamp prints from the store, without choosing the file again.
         if (self::canPrintPostage() && in_array(self::postageKey((int) $purchase->id), $this->keptKeys(), true)) {
             $url = wp_nonce_url(add_query_arg(['action' => self::KEPT_PDF, 'purchase' => $purchase->id], admin_url('admin-post.php')), self::KEPT_PDF . $purchase->id);
-            $html .= '<button type="button" class="button taxmod-square" data-taxship-kept-pdf="' . esc_url($url) . '" data-taxship-carrier="' . esc_attr($purchase->rate->carrier) . '" title="' . esc_attr__('Gespeicherte Marke drucken (62 mm)', 'taxmod-shipping') . '">'
-                . ListPage::icon(ListPage::ICON_PRINT, __('Gespeicherte Marke drucken (62 mm)', 'taxmod-shipping')) . '</button> ';
+            $html .= ListPage::iconButton(ListPage::ICON_PRINT, __('Gespeicherte Marke drucken (62 mm)', 'taxmod-shipping'), action: 'taxship-kept-pdf',
+                attributes: ['data-taxship-kept-pdf' => esc_url_raw($url), 'data-taxship-carrier' => $purchase->rate->carrier]) . ' ';
 
             return $html . $post(self::REMOVE, ListPage::ICON_DELETE, __('Sendung löschen (rückgängig machbar)', 'taxmod-shipping'));
         }
@@ -504,8 +502,8 @@ final class ShippingPage
         // D-1507: a stamp bought in the Post shop is a PDF on the owner's disk; the browser crops it to 62 mm and prints it on his click.
         if ($purchase->rate->carrier === LetterRates::CARRIER) {
             if (self::canPrintPostage()) {
-                $html .= '<button type="button" class="button taxmod-square" data-taxmod-label62-pick="" data-taxmod-label62-cut-marks title="' . esc_attr__('Marke aus dem Post-Shop drucken (PDF wählen, 62 mm)', 'taxmod-shipping') . '">'
-                    . ListPage::icon(ListPage::ICON_PRINT, __('Marke aus dem Post-Shop drucken (PDF wählen, 62 mm)', 'taxmod-shipping')) . '</button> ';
+                $html .= ListPage::iconButton(ListPage::ICON_PRINT, __('Marke aus dem Post-Shop drucken (PDF wählen, 62 mm)', 'taxmod-shipping'), action: 'label62-pick',
+                    attributes: ['data-taxmod-label62-pick' => '', 'data-taxmod-label62-cut-marks' => '']) . ' ';
             }
 
             return $html . $post(self::REMOVE, ListPage::ICON_DELETE, __('Sendung löschen (rückgängig machbar)', 'taxmod-shipping'));
@@ -514,8 +512,7 @@ final class ShippingPage
         $printers = array_values(array_column(($this->printers ??= new WorkplacePrinters())->all(), 'name'));
 
         foreach ($purchase->isPaid() ? $purchase->numbers : [] as $number) {
-            $html .= '<a class="button taxmod-square" href="' . esc_url(wp_nonce_url(add_query_arg(['action' => self::DOWNLOAD, 'purchase' => $purchase->id, 'number' => $number], admin_url('admin-post.php')), self::DOWNLOAD . $purchase->id)) . '" title="' . esc_attr__('Etikett als PDF', 'taxmod-shipping') . '">'
-                . ListPage::icon('pdf', __('Etikett als PDF', 'taxmod-shipping')) . '</a> '
+            $html .= ListPage::iconButton('pdf', __('Etikett als PDF', 'taxmod-shipping'), wp_nonce_url(add_query_arg(['action' => self::DOWNLOAD, 'purchase' => $purchase->id, 'number' => $number], admin_url('admin-post.php')), self::DOWNLOAD . $purchase->id)) . ' '
                 . $post(self::PRINT, ListPage::ICON_PRINT, $printers === [] ? __('Etikett drucken', 'taxmod-shipping') : sprintf(/* translators: %s: printer */ __('Etikett drucken auf %s', 'taxmod-shipping'), $printers[0]), '<input type="hidden" name="number" value="' . esc_attr($number) . '">') . ' ';
         }
 
@@ -537,7 +534,7 @@ final class ShippingPage
         }
 
         $body = '<p>' . esc_html__('Wähle das PDF der Marke aus dem Shop der Post. Es wird nur hier im Browser gelesen, nicht hochgeladen. Was sich lesen lässt, steht danach in den Feldern; prüfe es.', 'taxmod-shipping') . '</p>'
-            . '<p><button type="button" class="button" data-taxship-stamp-pick>' . ListPage::icon('pdf', __('PDF wählen', 'taxmod-shipping')) . ' ' . esc_html__('PDF wählen', 'taxmod-shipping') . '</button> '
+            . '<p>' . ListPage::button(__('PDF wählen', 'taxmod-shipping'), attributes: ['data-taxship-stamp-pick' => ''], icon: 'pdf', action: 'taxship-stamp-pick') . ' '
             . '<span data-taxship-stamp-state data-registered="' . esc_attr__('Einschreiben', 'taxmod-shipping') . '" data-none="' . esc_attr__('Noch kein PDF gewählt.', 'taxmod-shipping') . '" data-read="' . esc_attr__('Gelesen:', 'taxmod-shipping') . '">' . esc_html__('Noch kein PDF gewählt.', 'taxmod-shipping') . '</span></p>'
             . '<datalist id="taxship-stamp-letters">' . $letters . '</datalist>'
             . $line('product', __('Produkt', 'taxmod-shipping'), ['list' => 'taxship-stamp-letters'])

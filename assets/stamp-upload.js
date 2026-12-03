@@ -107,6 +107,12 @@
 		}
 	}
 
+	// D-1661: the shared button is locked from the click (assets/live.js of the modeller) until it hears it is done.
+	function done(button) {
+		button.disabled = false;
+		button.dispatchEvent(new CustomEvent('taxmod:done', { bubbles: true }));
+	}
+
 	document.addEventListener('click', function (event) {
 		var button = event.target.closest('[data-taxship-stamp-pick]');
 
@@ -116,6 +122,8 @@
 
 		event.preventDefault();
 		taxmodLabel62.pick().then(function (file) {
+			done(button);
+
 			if (file) {
 				field('mail_cart').value = '';
 				field('carrier').value = 'post';
@@ -133,7 +141,6 @@
 		}
 
 		event.preventDefault();
-		button.disabled = true;
 
 		try {
 			var pdf = await pdfFrom(button.getAttribute('data-taxship-mail-pdf'));
@@ -144,7 +151,7 @@
 		} catch (failure) {
 			window.alert(taxmodLabel62.failed + ' ' + failure.message);
 		} finally {
-			button.disabled = false;
+			done(button);
 		}
 	});
 
@@ -205,14 +212,13 @@
 		}
 
 		event.preventDefault();
-		button.disabled = true;
 
 		try {
 			await taxmodLabel62.run(await pdfFrom(button.getAttribute('data-taxship-kept-pdf')), '', { cutMarks: button.getAttribute('data-taxship-carrier') === 'post' });
 		} catch (failure) {
 			window.alert(taxmodLabel62.failed + ' ' + failure.message);
 		} finally {
-			button.disabled = false;
+			done(button);
 		}
 	});
 }());

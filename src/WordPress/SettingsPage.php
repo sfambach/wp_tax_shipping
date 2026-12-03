@@ -57,7 +57,7 @@ final class SettingsPage
                 ['label' => __('Absender', 'taxmod-shipping'), 'control' => $choice('sender_contact', $chosen) . $shown, 'hint' => __('Ein Kontakt aus den Stammdaten; seine Adresse steht dort.', 'taxmod-shipping')],
                 ['label' => __('Bestätigung an', 'taxmod-shipping'), 'control' => $input('email', $settings->email(), InputKind::Email), 'for' => 'taxship-email', 'hint' => __('E-Mail für die Kaufbestätigung des Dienstes.', 'taxmod-shipping')],
                 ...$carrierRows,
-            ], '<button type="submit" class="button button-primary">' . ListPage::icon('saved', __('Speichern', 'taxmod-shipping')) . ' ' . esc_html__('Speichern', 'taxmod-shipping') . '</button>')
+            ], ListPage::button(__('Speichern', 'taxmod-shipping'), primary: true, icon: 'saved'))
             . '</form>';
 
         return ListPage::page(__('Versand', 'taxmod-shipping'), [], [['html' => $form]], Plugin::VERSION, 'Taxmod Versand');

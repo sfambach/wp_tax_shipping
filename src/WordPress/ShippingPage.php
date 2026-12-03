@@ -347,7 +347,7 @@ final class ShippingPage
     private function buyDialog(string $switch, Rate $rate, Parcel $parcel): string
     {
         $formId = $switch . '-form';
-        $field = static fn (string $name, string $label): string => '<label style="display:block;margin:.3em 0"><span style="display:inline-block;width:9em">' . esc_html($label) . '</span>'
+        $field = static fn (string $name, string $label): string => '<label class="taxmod-dialog-line"><span class="taxmod-dialog-line-label">' . esc_html($label) . '</span>'
             . ListPage::field($name === 'email' ? InputKind::Email : InputKind::Line, 'receiver[' . $name . ']', '', ['form' => $formId, 'size' => '24']) . '</label>';
         $hidden = '';
         foreach ($parcel->toArray() as $name => $value) {
@@ -362,7 +362,7 @@ final class ShippingPage
                 $rate->name,
                 self::euro($rate->priceCents)
             )) . '</p><p>' . ListPage::button(__('Shop der Post öffnen', 'taxmod-shipping'), $rate->shopUrl, attributes: ['target' => '_blank', 'rel' => 'noopener noreferrer'], icon: 'external') . '</p>'
-                . '<label style="display:block;margin:.3em 0"><span style="display:inline-block;width:9em">' . esc_html__('Sendungsnummer', 'taxmod-shipping') . '</span>'
+                . '<label class="taxmod-dialog-line"><span class="taxmod-dialog-line-label">' . esc_html__('Sendungsnummer', 'taxmod-shipping') . '</span>'
                 . ListPage::field(InputKind::Line, 'number', '', ['form' => $formId, 'size' => '24', 'placeholder' => __('falls vorhanden', 'taxmod-shipping')]) . '</label>'
             : '<p>' . esc_html(sprintf(
                 /* translators: 1: carrier, 2: product, 3: price */
@@ -372,7 +372,7 @@ final class ShippingPage
                 self::euro($rate->priceCents)
             )) . '</p>')
             // D-1508: a receiver is a contact, chosen with the record chooser; none chosen means «new contact, typed below».
-            . '<div style="margin:.3em 0"><span style="display:inline-block;width:9em">' . esc_html__('Empfänger', 'taxmod-shipping') . '</span>'
+            . '<div class="taxmod-dialog-line"><span class="taxmod-dialog-line-label">' . esc_html__('Empfänger', 'taxmod-shipping') . '</span>'
             . RecordPick::field('receiver_contact', (new Contacts())->pickTree(), null, $formId) . '</div>'
             . $field('name', __('Name', 'taxmod-shipping'))
             . $field('street', __('Straße', 'taxmod-shipping')) . $field('number', __('Hausnummer', 'taxmod-shipping'))
@@ -463,7 +463,7 @@ final class ShippingPage
     /** Stefan 20.11. 18:27 «die Buttons sind jetzt übereinander … wir könnten die Buttons nebeneinander haben»: one line. */
     private static function side(string $buttons): string
     {
-        return '<span style="display:inline-flex;gap:4px;white-space:nowrap">' . $buttons . '</span>';
+        return '<span class="taxmod-side-by-side">' . $buttons . '</span>';
     }
 
     private static function originWord(string $origin): string
@@ -478,7 +478,7 @@ final class ShippingPage
 
     private function purchaseButtons(Purchase $purchase): string
     {
-        $post = static fn (string $action, string $icon, string $label, string $extra = ''): string => '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" style="display:inline">'
+        $post = static fn (string $action, string $icon, string $label, string $extra = ''): string => '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" class="taxmod-inline">'
             . wp_nonce_field($action . $purchase->id, '_wpnonce', true, false)
             . '<input type="hidden" name="action" value="' . esc_attr($action) . '"><input type="hidden" name="purchase" value="' . esc_attr($purchase->id) . '">' . $extra
             . ListPage::iconButton($icon, $label) . '</form>';
@@ -526,7 +526,7 @@ final class ShippingPage
     private function stampDialog(): string
     {
         $formId = self::STAMP_FORM;
-        $line = static fn (string $name, string $label, array $options = []): string => '<label style="display:block;margin:.3em 0"><span style="display:inline-block;width:9em">' . esc_html($label) . '</span>'
+        $line = static fn (string $name, string $label, array $options = []): string => '<label class="taxmod-dialog-line"><span class="taxmod-dialog-line-label">' . esc_html($label) . '</span>'
             . ListPage::field(InputKind::Line, $name, '', $options + ['form' => $formId, 'size' => '24', 'id' => 'taxship-stamp-' . preg_replace('/\W+/', '-', $name)]) . '</label>';
         $letters = '';
         foreach (LetterPrices::all() as $letter) {
@@ -538,11 +538,11 @@ final class ShippingPage
             . '<span data-taxship-stamp-state data-registered="' . esc_attr__('Einschreiben', 'taxmod-shipping') . '" data-none="' . esc_attr__('Noch kein PDF gewählt.', 'taxmod-shipping') . '" data-read="' . esc_attr__('Gelesen:', 'taxmod-shipping') . '">' . esc_html__('Noch kein PDF gewählt.', 'taxmod-shipping') . '</span></p>'
             . '<datalist id="taxship-stamp-letters">' . $letters . '</datalist>'
             . $line('product', __('Produkt', 'taxmod-shipping'), ['list' => 'taxship-stamp-letters'])
-            . '<label style="display:block;margin:.3em 0"><span style="display:inline-block;width:9em">' . esc_html__('Preis', 'taxmod-shipping') . '</span>'
+            . '<label class="taxmod-dialog-line"><span class="taxmod-dialog-line-label">' . esc_html__('Preis', 'taxmod-shipping') . '</span>'
             . ListPage::field(InputKind::Decimal, 'price', '', ['form' => $formId, 'size' => '8', 'id' => 'taxship-stamp-price']) . ' €</label>'
             . $line('number', __('Sendungsnummer', 'taxmod-shipping'))
             // D-1510: a receiver, if any, is a contact (D-1497); the stamp's address is shown, never stored (Stefan 20.11., privacy).
-            . '<div style="margin:.3em 0"><span style="display:inline-block;width:9em">' . esc_html__('Empfänger (freiwillig)', 'taxmod-shipping') . '</span>'
+            . '<div class="taxmod-dialog-line"><span class="taxmod-dialog-line-label">' . esc_html__('Empfänger (freiwillig)', 'taxmod-shipping') . '</span>'
             . RecordPick::field('receiver_contact', (new Contacts())->pickTree(), null, $formId) . '</div>'
             . '<input type="hidden" name="stamp_pdf" value="" form="' . esc_attr($formId) . '">'
             . '<input type="hidden" name="mail_cart" value="" form="' . esc_attr($formId) . '"><input type="hidden" name="carrier" value="' . esc_attr(LetterRates::CARRIER) . '" form="' . esc_attr($formId) . '">'

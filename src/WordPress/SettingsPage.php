@@ -46,7 +46,7 @@ final class SettingsPage
                 $address = $settings->sender();
                 $shown = '<p class="description">' . esc_html($address->street . ' ' . $address->number . ', ' . $address->postalCode . ' ' . $address->city . ', ' . $address->country) . '</p>';
             } catch (ShippingError $failure) {
-                $shown = '<p class="description" style="color:#b32d2e">' . esc_html($failure->getMessage()) . '</p>';
+                $shown = '<p class="description taxmod-error">' . esc_html($failure->getMessage()) . '</p>';
             }
         }
         $input = static fn (string $name, string $value, InputKind $kind = InputKind::Line): string => ListPage::field($kind, $name, $value, ['id' => 'taxship-' . $name, 'size' => '30']);

@@ -21,8 +21,16 @@ use Taxmod\WordPress\Admin\ListPage;
  */
 final class Plugin
 {
-    public const VERSION      = '0.0.24';
-    public const MIN_MODELLER = '0.2.305'; // R12 (D-1661): ListPage::button icon/action, iconButton attributes; R1 (D-1501): DecimalText::typed
+    public const VERSION      = '0.0.25';
+
+    /**
+     * The oldest modeller this release stands on (U3, W1-07): the gate asks it and the notice names it, so the two cannot drift.
+     * A plain string — read before the modeller is loaded, it must name none of its classes (outage of 26.11.2026).
+     *
+     * R12 (D-1661): ListPage::button icon/action, iconButton attributes; R1 (D-1501): DecimalText::typed.
+     */
+    public const MIN_MODELLER = '0.2.305';
+
     public const SLUG         = 'taxmod-versand';
     public const SETTINGS     = 'taxmod-versand-einstellungen';
 
@@ -38,7 +46,7 @@ final class Plugin
             if (! self::modellerFits()) {
                 add_action('admin_notices', static function (): void {
                     print '<div class="notice notice-warning"><p><strong>Taxmod Versand:</strong> ' . esc_html(sprintf(
-                        /* translators: %s: version */
+                        /* translators: %s: the oldest Taxonomy Modeller version this release needs */
                         __('needs the Taxonomy Modeller %s or later.', 'taxmod-shipping'),
                         self::MIN_MODELLER
                     )) . '</p></div>';
@@ -65,7 +73,7 @@ final class Plugin
 
     private static function modellerFits(): bool
     {
-        return class_exists(\Taxmod\WordPress\Plugin::class) && version_compare(\Taxmod\WordPress\Plugin::VERSION, self::MIN_MODELLER, '>=');
+        return class_exists(\Taxmod\WordPress\Plugin::class, false) && version_compare(\Taxmod\WordPress\Plugin::VERSION, self::MIN_MODELLER, '>=');
     }
 
     /**

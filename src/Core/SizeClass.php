@@ -11,25 +11,25 @@ final class SizeClass
     public function __construct(
         public readonly int $id,
         public readonly string $name,
-        public readonly int $lengthCm,
-        public readonly int $widthCm,
-        public readonly int $heightCm,
+        public readonly int $lengthMm,
+        public readonly int $widthMm,
+        public readonly int $heightMm,
         public readonly int $maxGrams,
         public readonly int $typicalGrams,
         public readonly ?float $postage,
     ) {
     }
 
-    /** cm³; 0 while the edges are not kept. */
+    /** mm³ (edges kept to the millimetre: 21,5 × 15 × 0,5 cm); 0 while the edges are not kept. */
     public function volume(): int
     {
-        return $this->lengthCm * $this->widthCm * $this->heightCm;
+        return $this->lengthMm * $this->widthMm * $this->heightMm;
     }
 
-    /** @return array{id: int, name: string, length_cm: int, width_cm: int, height_cm: int, max_g: int, typical_g: int, postage: ?float} */
+    /** @return array{id: int, name: string, length_mm: int, width_mm: int, height_mm: int, max_g: int, typical_g: int, postage: ?float} */
     public function toArray(): array
     {
-        return ['id' => $this->id, 'name' => $this->name, 'length_cm' => $this->lengthCm, 'width_cm' => $this->widthCm, 'height_cm' => $this->heightCm,
+        return ['id' => $this->id, 'name' => $this->name, 'length_mm' => $this->lengthMm, 'width_mm' => $this->widthMm, 'height_mm' => $this->heightMm,
             'max_g' => $this->maxGrams, 'typical_g' => $this->typicalGrams, 'postage' => $this->postage];
     }
 }

@@ -11,6 +11,8 @@ use Taxmod\Core\Renderer\DecimalText;
  * of its own class that «Stück je Größenklasse» says (3 per «klein» = a third of «klein»). One kind of piece: the shares must
  * fit the class's volume. Several kinds packed together fill worse: their shares are divided by the fill factor. The pieces'
  * typical weight must not pass the class's heaviest. A piece without a class cannot be judged; then there is no suggestion.
+ * Never below the largest class of the pieces themselves (06.12.: the «Kuvert» is the customer's choice, no tracking, never
+ * proposed for a piece of «klein»).
  */
 final class SizeClasses
 {
@@ -32,9 +34,9 @@ final class SizeClasses
             $out[(int) $id] = new SizeClass(
                 (int) $id,
                 trim((string) (($values[$r->optional('size_class_name')] ?? [])[0] ?? '')) ?: '#' . $id,
-                Packagings::scaled($r, $edge('dimension_length'), -2),
-                Packagings::scaled($r, $edge('dimension_width'), -2),
-                Packagings::scaled($r, $edge('dimension_height'), -2),
+                Packagings::scaled($r, $edge('dimension_length'), -3),
+                Packagings::scaled($r, $edge('dimension_width'), -3),
+                Packagings::scaled($r, $edge('dimension_height'), -3),
                 Packagings::scaled($r, $part('size_class_max_weight'), 0),
                 Packagings::scaled($r, $part('size_class_weight'), 0),
                 self::amount(DecimalText::typed((string) (($part('size_class_postage')[$r->optional('money_amount')] ?? [])[0] ?? ''))),
@@ -59,6 +61,8 @@ final class SizeClasses
         $volume = 0.0;
         $grams  = 0;
         $kinds  = 0;
+        $floor  = 0;
+        $order  = array_flip(array_keys($classes));
 
         foreach ($pieces as $piece) {
             $own = $piece['class'] === null ? null : ($classes[$piece['class']] ?? null);
@@ -71,6 +75,7 @@ final class SizeClasses
                 continue;
             }
 
+            $floor    = max($floor, $order[$own->id] ?? 0);
             $perClass = max(1.0, $piece['per_class']);
             $volume  += $piece['quantity'] / $perClass * $own->volume();
             $kinds++;
@@ -79,7 +84,7 @@ final class SizeClasses
 
         $need = $kinds > 1 ? $volume / max(0.1, min(1.0, $fill)) : $volume;
 
-        foreach ($classes as $class) {
+        foreach (array_slice($classes, $floor, null, true) as $class) {
             if ($class->volume() + 1e-6 >= $need && ($class->maxGrams === 0 || $grams <= $class->maxGrams)) {
                 return $class;
             }

@@ -17,9 +17,9 @@ final class SizeClassesTest extends TestCase
     private static function classes(): array
     {
         return [
-            11 => new SizeClass(11, 'klein', 22, 15, 2, 500, 50, 2.90),
-            12 => new SizeClass(12, 'mittel', 27, 22, 4, 1000, 150, 3.90),
-            13 => new SizeClass(13, 'groß', 37, 29, 10, 2000, 400, 5.90),
+            11 => new SizeClass(11, 'klein', 220, 150, 20, 500, 50, 2.90),
+            12 => new SizeClass(12, 'mittel', 270, 220, 40, 1000, 150, 3.90),
+            13 => new SizeClass(13, 'groß', 370, 290, 100, 2000, 400, 5.90),
         ];
     }
 
@@ -33,14 +33,14 @@ final class SizeClassesTest extends TestCase
             100 => [6 => ['200'], 7 => ['201'], 8 => ['202']],
             101 => [6 => ['203'], 7 => ['204'], 8 => ['205']],
             200 => [9 => ['37'], 10 => ['50']], 201 => [9 => ['29'], 10 => ['50']], 202 => [9 => ['10'], 10 => ['50']],
-            203 => [9 => ['22'], 10 => ['50']], 204 => [9 => ['15'], 10 => ['50']], 205 => [9 => ['2'], 10 => ['50']],
+            203 => [9 => ['21,5'], 10 => ['50']], 204 => [9 => ['15'], 10 => ['50']], 205 => [9 => ['0,5'], 10 => ['50']],
             110 => [9 => ['500']],
             111 => [9 => ['2,90']],
         ]);
 
         self::assertSame([20, 21], array_keys($classes));
         self::assertSame('klein', $classes[20]->name);
-        self::assertSame(660, $classes[20]->volume());
+        self::assertSame(215 * 150 * 5, $classes[20]->volume());
         self::assertSame(500, $classes[20]->maxGrams);
         self::assertSame(2.90, $classes[20]->postage);
         self::assertNull($classes[21]->postage);
@@ -66,8 +66,16 @@ final class SizeClassesTest extends TestCase
     {
         self::assertSame('groß', SizeClasses::suggest(self::classes(), [['class' => 13, 'per_class' => 1, 'quantity' => 5]])?->name);
         // Fits «klein» by volume, but its typical 150 g pass the 100 g of «klein».
-        $heavy = [11 => new SizeClass(11, 'klein', 22, 15, 2, 100, 150, null), 12 => new SizeClass(12, 'mittel', 27, 22, 4, 1000, 0, null)];
+        $heavy = [11 => new SizeClass(11, 'klein', 220, 150, 20, 100, 150, null), 12 => new SizeClass(12, 'mittel', 270, 220, 40, 1000, 0, null)];
         self::assertSame('mittel', SizeClasses::suggest($heavy, [['class' => 11, 'per_class' => 1, 'quantity' => 1]])?->name);
+    }
+
+    public function testNeverBelowThePiecesOwnClass(): void
+    {
+        // A fifth of «klein» fits the envelope by volume, but a piece of «klein» goes as «klein» (06.12.).
+        $classes = [10 => new SizeClass(10, 'Kuvert', 220, 110, 5, 500, 20, 1.00)] + self::classes();
+        self::assertSame('klein', SizeClasses::suggest($classes, [['class' => 11, 'per_class' => 5, 'quantity' => 1]])?->name);
+        self::assertSame('Kuvert', SizeClasses::suggest($classes, [['class' => 10, 'per_class' => 5, 'quantity' => 1]])?->name);
     }
 
     public function testNoClassNoSuggestion(): void

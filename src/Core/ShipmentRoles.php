@@ -21,11 +21,14 @@ final class ShipmentRoles
 
     public const VALUES = ['shipment_awaiting_payment', 'shipment_paid', 'shipment_sent', 'currency_default', 'unit_gram', 'unit_metre', 'prefix_centi'];
 
-    /** D-1505 templates and D-1506 letters are extras; without these roles the page simply offers none. */
+    /** D-1505 templates, D-1506 letters and the size classes (Shop S2) are extras; without these roles the page simply offers none. */
     public const OPTIONAL = [
-        'nodes'  => ['packaging', 'letter_product', 'countries'],
+        'nodes'  => ['packaging', 'letter_product', 'countries', 'size_class'],
         'fields' => ['packaging_dimension', 'packaging_empty_weight', 'packaging_max_weight', 'material_name',
-            'letter_name', 'letter_code', 'letter_price', 'letter_max_length', 'letter_max_width', 'letter_max_height', 'letter_max_weight', 'letter_shop_url'],
+            'letter_name', 'letter_code', 'letter_price', 'letter_max_length', 'letter_max_width', 'letter_max_height', 'letter_max_weight', 'letter_shop_url',
+            // Shop S2: size classes (Stefan 06.12. card A) and who points at them.
+            'size_class_name', 'size_class_dimension', 'size_class_max_weight', 'size_class_weight', 'size_class_postage',
+            'packaging_size_class', 'material_size_class', 'material_size_count'],
         'values' => ['prefix_kilo', 'prefix_deci', 'prefix_milli'],
     ];
 

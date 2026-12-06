@@ -21,7 +21,7 @@ use Taxmod\WordPress\Admin\ListPage;
  */
 final class Plugin
 {
-    public const VERSION      = '0.0.25';
+    public const VERSION      = '0.0.26';
 
     /**
      * The oldest modeller this release stands on (U3, W1-07): the gate asks it and the notice names it, so the two cannot drift.
@@ -60,6 +60,7 @@ final class Plugin
             add_filter('taxmod_logistics_pages', self::pages(...));
             Contacts::register();
             LetterPrices::register();
+            SizeClassStore::register();
 
             if (\Taxmod\WordPress\Plugin::handlesAdminActions()) {
                 $page = new ShippingPage();

@@ -52,6 +52,8 @@ final class ShippingMethods
             'päckchen m' => [5.19, 5.19], 'päckchen s' => [4.19, 4.49], 'päckchen' => [4.19, 4.49],
             'warensendung' => [2.70, 3.10], 'maxibrief' => [2.90, 5.00], 'großbrief' => [1.80, 2.35], 'grossbrief' => [1.80, 2.35],
             'kompaktbrief' => [1.10, 1.25], 'standardbrief' => [0.95, 1.15],
+            // Stefan 07.12.: eBay names no weight, so «DHL Paket» is the 2-kg parcel online (6,19 € in 2026 and 2027).
+            'dhl paket' => [6.19, 6.19],
         ];
         $name = mb_strtolower($name);
 

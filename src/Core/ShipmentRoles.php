@@ -23,12 +23,16 @@ final class ShipmentRoles
 
     /** D-1505 templates, D-1506 letters and the size classes (Shop S2) are extras; without these roles the page simply offers none. */
     public const OPTIONAL = [
-        'nodes'  => ['packaging', 'letter_product', 'countries', 'size_class'],
+        'nodes'  => ['packaging', 'letter_product', 'countries', 'size_class',
+            // Stefan 07.12.: shipping methods with dated prices and the rules that preselect them (rule book D-1541).
+            'shipping_method', 'price_valid', 'shipping_rule', 'material_root', 'operator_equals'],
         'fields' => ['packaging_dimension', 'packaging_empty_weight', 'packaging_max_weight', 'material_name',
             'letter_name', 'letter_code', 'letter_price', 'letter_max_length', 'letter_max_width', 'letter_max_height', 'letter_max_weight', 'letter_shop_url',
             // Shop S2: size classes (Stefan 06.12. card A) and who points at them.
             'size_class_name', 'size_class_dimension', 'size_class_max_weight', 'size_class_weight', 'size_class_postage',
-            'packaging_size_class', 'material_size_class', 'material_size_count'],
+            'packaging_size_class', 'material_size_class', 'material_size_count',
+            'label', 'method_service', 'method_carrier', 'method_prices', 'method_letter', 'price_valid_amount', 'price_valid_from',
+            'shipping_rule_position', 'shipping_rule_methods', 'rule_node', 'rule_filters', 'filter_field', 'filter_value', 'filter_operator'],
         'values' => ['prefix_kilo', 'prefix_deci', 'prefix_milli'],
     ];
 

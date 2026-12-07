@@ -1,0 +1,216 @@
+<?php declare(strict_types=1);
+
+namespace TaxmodShipping\WordPress;
+
+use Taxmod\WordPress\ModelDoor;
+use TaxmodShipping\Core\ShippingMethod;
+use TaxmodShipping\Core\ShippingMethods;
+
+/**
+ * The shipping methods (Stefan 07.12.) for other modules, read in a few queries whatever their number (CD-7):
+ *
+ * - `apply_filters('taxmod_shipping_methods', null, ['day' => 'Y-m-d'])` → list of {@see ShippingMethod::toArray()} with the
+ *   price of that day (default today);
+ * - `apply_filters('taxmod_shipping_methods_for', null, ['thing' => material])` → list of method ids the first holding
+ *   «Versandregel» names (the modeller's rule book, D-1541: «Knoten» against the material's groups, then its filters); [] when none.
+ *
+ * Seeding (Einstellungen › Versand): eBay's domestic services on ebay.de (`taxmod_ebay_shipping_services`) become methods, one
+ * per service code, with the Post/DHL tariffs he named where the name tells the product; prices are his to change after.
+ * Without the role «shipping_method» both answer what came in.
+ */
+final class ShippingMethodStore
+{
+    public const METHODS = 'taxmod_shipping_methods';
+    public const FOR = 'taxmod_shipping_methods_for';
+    public const EBAY_SERVICES = 'taxmod_ebay_shipping_services';
+    public const SEED = 'taxship_seed_methods';
+    private const NODE = 1;
+
+    /** @var array<int, ShippingMethod>|null */
+    private ?array $all = null;
+
+    public static function register(): void
+    {
+        add_filter(self::METHODS, static fn (mixed $previous, mixed $args = []): mixed => is_array($previous) || ShipmentStore::roles()->optional('shipping_method') === 0
+            ? $previous
+            : array_values(array_map(static fn (ShippingMethod $m): array => $m->toArray(self::day($args)), (new self())->all())), 10, 2);
+        add_filter(self::FOR, static fn (mixed $previous, mixed $args = []): mixed => is_array($previous) || ShipmentStore::roles()->optional('shipping_rule') === 0
+            ? $previous
+            : (new self())->forThing(is_array($args) ? (int) ($args['thing'] ?? 0) : 0), 10, 2);
+    }
+
+    /** @return array<int, ShippingMethod> by name */
+    public function all(): array
+    {
+        if ($this->all !== null) {
+            return $this->all;
+        }
+
+        $r    = ShipmentStore::roles();
+        $node = $r->optional('shipping_method');
+
+        if ($node === 0) {
+            return $this->all = [];
+        }
+
+        $door    = ModelDoor::shared();
+        $records = $door->records($node);
+        $prices  = self::pointedAt($records, [$r->optional('method_prices')]);
+        $parts   = $prices === [] ? [] : $door->valuesOf($prices);
+        $money   = self::pointedAt($parts, [$r->optional('price_valid_amount')]);
+        $parts  += $money === [] ? [] : $door->valuesOf($money);
+
+        return $this->all = ShippingMethods::of($r, $records, $parts);
+    }
+
+    /** @return list<int> the methods of the first rule that holds for this material; [] when none holds */
+    public function forThing(int $thing): array
+    {
+        $r = ShipmentStore::roles();
+
+        if ($thing <= 0 || $r->optional('shipping_rule') === 0) {
+            return [];
+        }
+
+        $door    = ModelDoor::shared();
+        $rules   = $door->records($r->optional('shipping_rule'));
+        $filters = self::pointedAt($rules, [$r->optional('rule_filters')]);
+        $filters = $filters === [] ? [] : $door->valuesOf($filters);
+        $book    = [];
+        $fields  = [];
+
+        foreach ($rules as $id => $values) {
+            $node = (int) (($values[$r->optional('rule_node')] ?? [])[0] ?? 0);
+            $own  = [];
+
+            foreach ($values[$r->optional('rule_filters')] ?? [] as $filter) {
+                $f        = $filters[(int) $filter] ?? [];
+                $field    = (int) (($f[$r->optional('filter_field')] ?? [])[0] ?? 0);
+                $operator = trim((string) (($f[$r->optional('filter_operator')] ?? [])[0] ?? ''));
+
+                if ($field > 0) {
+                    $fields[] = $field;
+                    // As the print rules: an empty operator is «gleich»; one not built is passed on and never holds (D-1541).
+                    $own[] = ['field' => $field, 'value' => trim((string) (($f[$r->optional('filter_value')] ?? [])[0] ?? '')),
+                        'operator' => $operator === '' || $operator === (string) $r->optional('operator_equals') ? 'equals' : $operator];
+                }
+            }
+
+            if ($node > 0 && ($values[$r->optional('shipping_rule_methods')] ?? []) !== []) {
+                $book[] = ['id' => (int) $id, 'position' => (int) (($values[$r->optional('shipping_rule_position')] ?? [])[0] ?? 0), 'conditions' => [self::NODE => $node], 'filters' => $own];
+            }
+        }
+
+        if ($book === []) {
+            return [];
+        }
+
+        $group  = $door->nodesOf([$thing])[$thing] ?? 0;
+        $values = $fields === [] ? [] : ($door->valuesOf([$thing])[$thing] ?? []);
+        $found  = $door->firstRule($book, [self::NODE => self::groupPath($group)], array_intersect_key($values, array_flip($fields)));
+
+        return $found === null ? [] : array_values(array_map('intval', $rules[$found][$r->optional('shipping_rule_methods')] ?? []));
+    }
+
+    /** @return list<int> the material's group and every group above it */
+    private static function groupPath(int $group): array
+    {
+        $root = ShipmentStore::roles()->optional('material_root');
+        $tree = $root === 0 || $group === 0 ? [] : ModelDoor::shared()->tree($root);
+        $path = [];
+
+        for ($at = $group; $at > 0 && count($path) < 16; $at = $tree[$at]['parent'] ?? 0) {
+            $path[] = $at;
+
+            if (! isset($tree[$at])) {
+                break;
+            }
+        }
+
+        return $path;
+    }
+
+    /**
+     * Seeds the methods from eBay's services: one record per service code not there yet, with the tariffs the name tells.
+     *
+     * @param array<string, array{name: string, carrier: string}> $services code → name, carrier
+     * @return int how many were made
+     */
+    public function seed(array $services): int
+    {
+        $r    = ShipmentStore::roles();
+        $node = $r->optional('shipping_method');
+
+        if ($node === 0 || $services === []) {
+            return 0;
+        }
+
+        $known   = array_flip(array_map(static fn (ShippingMethod $m): string => $m->service, $this->all()));
+        $changes = [];
+        $n       = 0;
+
+        foreach ($services as $code => $service) {
+            if ($code === '' || isset($known[$code])) {
+                continue;
+            }
+
+            $ref       = 'm' . (++$n);
+            $prices    = [];
+
+            foreach (ShippingMethods::tariffFor($service['name']) as $i => $price) {
+                $prices['p' . $i] = [
+                    (string) $r->optional('price_valid_from')   => $price['from'] . ' 00:00:00',
+                    (string) $r->optional('price_valid_amount') => ['neu' => [
+                        (string) $r->field('money_amount') => number_format($price['amount'], 2, '.', ''),
+                        (string) $r->field('money_unit')   => (string) $r->value('currency_default'),
+                    ]],
+                ];
+            }
+
+            $changes[] = ['op' => 'create_record', 'ref' => $ref, 'node' => (string) $node];
+            $changes[] = ['op' => 'set_values', 'record' => '@' . $ref, 'values' => array_filter([
+                (string) $r->optional('label')          => $service['name'],
+                (string) $r->optional('method_service') => (string) $code,
+                (string) $r->optional('method_carrier') => $service['carrier'],
+                (string) $r->optional('method_prices')  => $prices,
+            ], static fn (mixed $v): bool => $v !== '' && $v !== [])];
+        }
+
+        if ($changes !== []) {
+            ModelDoor::inAct(static fn () => ModelDoor::shared()->write($changes));
+        }
+
+        $this->all = null;
+
+        return $n;
+    }
+
+    private static function day(mixed $args): string
+    {
+        $day = is_array($args) ? (string) ($args['day'] ?? '') : '';
+
+        return preg_match('~^\d{4}-\d{2}-\d{2}$~', $day) === 1 ? $day : current_time('Y-m-d');
+    }
+
+    /**
+     * @param array<int, array<int, list<string>>> $records
+     * @param list<int>                            $fields
+     * @return list<int>
+     */
+    private static function pointedAt(array $records, array $fields): array
+    {
+        $out = [];
+
+        foreach ($records as $values) {
+            foreach ($fields as $field) {
+                foreach ($field > 0 ? ($values[$field] ?? []) : [] as $id) {
+                    if ((int) $id > 0) {
+                        $out[(int) $id] = true;
+                    }
+                }
+            }
+        }
+
+        return array_keys($out);
+    }
+}

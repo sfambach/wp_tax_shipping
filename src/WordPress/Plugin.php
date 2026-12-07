@@ -61,6 +61,7 @@ final class Plugin
             Contacts::register();
             LetterPrices::register();
             SizeClassStore::register();
+            ShippingMethodStore::register();
 
             if (\Taxmod\WordPress\Plugin::handlesAdminActions()) {
                 $page = new ShippingPage();
@@ -68,6 +69,7 @@ final class Plugin
                     add_action('admin_post_' . $act, ListPage::acting([$page, $method], ShippingPage::url()));
                 }
                 add_action('admin_post_' . SettingsPage::SAVE, ListPage::acting([new SettingsPage(), 'save'], SettingsPage::url()));
+                add_action('admin_post_' . ShippingMethodStore::SEED, ListPage::acting([new SettingsPage(), 'seed'], SettingsPage::url()));
             }
         }, 20);
     }

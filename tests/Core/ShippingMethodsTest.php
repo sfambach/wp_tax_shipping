@@ -40,6 +40,7 @@ final class ShippingMethodsTest extends TestCase
         self::assertSame([['from' => '2026-01-01', 'amount' => 1.8], ['from' => '2027-01-01', 'amount' => 2.35]], ShippingMethods::tariffFor('Deutsche Post Großbrief'));
         self::assertSame(5.0, ShippingMethods::tariffFor('Deutsche Post Maxibrief')[1]['amount']);
         self::assertSame(4.49, ShippingMethods::tariffFor('DHL Päckchen')[1]['amount']);
+        self::assertSame([['from' => '2026-01-01', 'amount' => 6.19], ['from' => '2027-01-01', 'amount' => 6.19]], ShippingMethods::tariffFor('DHL Paket'));
         self::assertSame([], ShippingMethods::tariffFor('DPD Classic'));
     }
 }

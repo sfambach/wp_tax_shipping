@@ -2,6 +2,8 @@
 
 namespace TaxmodShipping\WordPress;
 
+use Taxmod\WordPress\Admin\Bar;
+use Taxmod\WordPress\Admin\Table;
 use Taxmod\Core\Description\InputKind;
 use Taxmod\Core\Renderer\DecimalText;
 use Taxmod\WordPress\Admin\ListPage;
@@ -135,7 +137,7 @@ final class ShippingPage
     private function allLabels(): string
     {
         $html = '<p>' . ListPage::back(self::url(), __('Zurück zum Versand', 'taxmod-shipping')) . '</p>'
-            . (self::canPrintPostage() ? $this->stampForm() . ListPage::toolbar([$this->stampDialog()]) : '') . $this->labels(null);
+            . (self::canPrintPostage() ? $this->stampForm() . Bar::buttons([$this->stampDialog()]) : '') . $this->labels(null);
 
         return $this->page(__('Etiketten', 'taxmod-shipping'), [['title' => __('Alle Etiketten', 'taxmod-shipping'), 'html' => $html]]);
     }
@@ -173,7 +175,7 @@ final class ShippingPage
             ListPage::stepButton(__('Alle Etiketten', 'taxmod-shipping'), false, self::url(['view' => 'labels'])),
             '',
             [$this->purchaseButtons($purchase)],
-            ListPage::grid([[__('Feld', 'taxmod-shipping')], [__('Wert', 'taxmod-shipping')]], $facts)
+            Table::plain([[__('Feld', 'taxmod-shipping')], [__('Wert', 'taxmod-shipping')]], $facts)
         )]]);
     }
 
@@ -337,7 +339,7 @@ final class ShippingPage
             $failed .= '<li><strong>' . esc_html(strtoupper($carrier)) . ':</strong> ' . esc_html($reason) . '</li>';
         }
 
-        return ListPage::grid(
+        return Table::plain(
             [[__('Dienst', 'taxmod-shipping')], [__('Produkt', 'taxmod-shipping')], [__('Preis', 'taxmod-shipping'), \Taxmod\WordPress\Draw\GridMarkup::NUMBER], [__('Sendungsverfolgung', 'taxmod-shipping')], [__('Haftung', 'taxmod-shipping'), \Taxmod\WordPress\Draw\GridMarkup::NUMBER], ['']],
             $rows,
             esc_html__('Kein angeschlossener Dienst hat ein Angebot für diese Sendung. Dienste werden unter Einstellungen angeschlossen (z. B. DHL mit API-Schlüssel).', 'taxmod-shipping')
@@ -453,7 +455,7 @@ final class ShippingPage
             ? '<p>' . ListPage::button(sprintf(/* translators: %d: count */ __('Alle %d Etiketten', 'taxmod-shipping'), count($all)), self::url(['view' => 'labels'])) . '</p>'
             : '';
 
-        return ListPage::grid(
+        return Table::plain(
             [[__('Gekauft', 'taxmod-shipping')], [__('Herkunft', 'taxmod-shipping')], [__('Empfänger', 'taxmod-shipping')], [__('Produkt', 'taxmod-shipping')], [__('Preis', 'taxmod-shipping'), \Taxmod\WordPress\Draw\GridMarkup::NUMBER], [__('Stand', 'taxmod-shipping')], [__('Sendungsnummer', 'taxmod-shipping')], ['']],
             $rows,
             esc_html__('Noch keine Etiketten.', 'taxmod-shipping')

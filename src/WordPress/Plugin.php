@@ -48,7 +48,7 @@ final class Plugin
                 add_action('admin_notices', static function (): void {
                     print '<div class="notice notice-warning"><p><strong>Taxmod Versand:</strong> ' . esc_html(sprintf(
                         /* translators: %s: the oldest Taxonomy Modeller version this release needs */
-                        __('needs the Taxonomy Modeller %s or later.', 'taxmod-shipping'),
+                        __('braucht den Taxonomy Modeller %s oder neuer.', 'taxmod-shipping'),
                         self::MIN_MODELLER
                     )) . '</p></div>';
                 });

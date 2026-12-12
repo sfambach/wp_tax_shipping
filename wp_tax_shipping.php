@@ -24,7 +24,7 @@ $taxmodShippingAutoloader = __DIR__ . '/vendor/autoload.php';
 if (! is_readable($taxmodShippingAutoloader)) {
     add_action('admin_notices', static function (): void {
         echo '<div class="notice notice-error"><p><strong>Taxmod Versand:</strong> '
-            . esc_html__('run "composer install" in the plugin folder — the autoloader is missing.', 'taxmod-shipping')
+            . esc_html__('Im Plugin-Ordner «composer install» ausführen – der Autoloader fehlt.', 'taxmod-shipping')
             . '</p></div>';
     });
 

@@ -62,7 +62,7 @@ final class SettingsPage
             ], ListPage::button(__('Speichern', 'taxmod-shipping'), primary: true, icon: 'saved'))
             . '</form>';
 
-        return Screen::settings(__('Versand', 'taxmod-shipping'), '', '', $form . $this->methods(), Plugin::VERSION, 'Taxmod Versand');
+        return Screen::settings(__('Versand-Einstellungen', 'taxmod-shipping'), '', '', $form . $this->methods(), Plugin::VERSION, 'Taxmod Versand');
     }
 
     /** Stefan 07.12.: the shipping methods, seeded from eBay's services with the Post/DHL tariffs (price «gültig ab»). */

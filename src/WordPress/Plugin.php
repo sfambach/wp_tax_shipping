@@ -30,7 +30,7 @@ final class Plugin
      * R12 (D-1661): ListPage::button icon/action, iconButton attributes; R1 (D-1501): DecimalText::typed;
      * Screen, Bar, Table and StatusBar with 0.2.313 (D-1665).
      */
-    public const MIN_MODELLER = '0.2.313';
+    public const MIN_MODELLER = '0.2.382';
 
     public const SLUG         = 'taxmod-versand';
     public const SETTINGS     = 'taxmod-versand-einstellungen';
@@ -48,7 +48,7 @@ final class Plugin
                 add_action('admin_notices', static function (): void {
                     print '<div class="notice notice-warning"><p><strong>Taxmod Versand:</strong> ' . esc_html(sprintf(
                         /* translators: %s: the oldest Taxonomy Modeller version this release needs */
-                        __('needs the Taxonomy Modeller %s or later.', 'taxmod-shipping'),
+                        __('braucht den Taxonomy Modeller %s oder neuer.', 'taxmod-shipping'),
                         self::MIN_MODELLER
                     )) . '</p></div>';
                 });

@@ -59,7 +59,8 @@ final class SettingsPage
                 ['label' => __('Absender', 'taxmod-shipping'), 'control' => $choice('sender_contact', $chosen) . $shown, 'hint' => __('Ein Kontakt aus den Stammdaten; seine Adresse steht dort.', 'taxmod-shipping')],
                 ['label' => __('Bestätigung an', 'taxmod-shipping'), 'control' => $input('email', $settings->email(), InputKind::Email), 'for' => 'taxship-email', 'hint' => __('E-Mail für die Kaufbestätigung des Dienstes.', 'taxmod-shipping')],
                 ...$carrierRows,
-            ], ListPage::button(__('Speichern', 'taxmod-shipping'), primary: true, icon: 'saved'))
+            // Nacht-Review 12.12., D2 (D-1683): no blue button on page level.
+            ], ListPage::button(__('Speichern', 'taxmod-shipping'), icon: 'saved'))
             . '</form>';
 
         return Screen::settings(__('Versand-Einstellungen', 'taxmod-shipping'), '', '', $form . $this->methods(), Plugin::VERSION, 'Taxmod Versand');
@@ -76,7 +77,8 @@ final class SettingsPage
         $rows  = [];
 
         foreach ((new ShippingMethodStore())->all() as $method) {
-            $prices = implode(' · ', array_map(static fn (array $p): string => sprintf(__('ab %1$s: %2$s', 'taxmod-shipping'), wp_date('d.m.Y', (int) strtotime($p['from'])), ListPage::money($p['amount'])), $method->prices));
+            // Nacht-Review 12.12., Nr. 31 (D-1500): the date as the site writes it, not a format written in by hand.
+            $prices = implode(' · ', array_map(static fn (array $p): string => sprintf(__('ab %1$s: %2$s', 'taxmod-shipping'), ListPage::date((string) $p['from']), ListPage::money($p['amount'])), $method->prices));
             $now    = $method->priceOn($today);
             $rows[] = [esc_html($method->name), '<code>' . esc_html($method->service) . '</code>', $now === null ? '—' : esc_html(ListPage::money($now)), esc_html($prices)];
         }

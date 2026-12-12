@@ -27,9 +27,10 @@ final class Plugin
      * The oldest modeller this release stands on (U3, W1-07): the gate asks it and the notice names it, so the two cannot drift.
      * A plain string — read before the modeller is loaded, it must name none of its classes (outage of 26.11.2026).
      *
-     * R12 (D-1661): ListPage::button icon/action, iconButton attributes; R1 (D-1501): DecimalText::typed.
+     * R12 (D-1661): ListPage::button icon/action, iconButton attributes; R1 (D-1501): DecimalText::typed;
+     * Screen, Bar, Table and StatusBar with 0.2.313 (D-1665).
      */
-    public const MIN_MODELLER = '0.2.305';
+    public const MIN_MODELLER = '0.2.313';
 
     public const SLUG         = 'taxmod-versand';
     public const SETTINGS     = 'taxmod-versand-einstellungen';

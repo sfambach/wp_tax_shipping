@@ -8,6 +8,8 @@ use Taxmod\Core\Description\InputKind;
 use Taxmod\Core\Renderer\DecimalText;
 use Taxmod\WordPress\Admin\ListPage;
 use Taxmod\WordPress\Admin\RecordPick;
+use Taxmod\WordPress\Admin\Screen;
+use Taxmod\WordPress\Admin\StatusBar;
 use Taxmod\WordPress\ModelDoor;
 use TaxmodShipping\Core\Address;
 use TaxmodShipping\Core\LabelOrigin;
@@ -123,14 +125,20 @@ final class ShippingPage
      */
     private function page(string $title, array $sections): string
     {
+        $this->scripts();
+
+        return ListPage::page($title, [], $sections, Plugin::VERSION, 'Taxmod Versand');
+    }
+
+    /** The scripts of every view of this page, the single label's too. */
+    private function scripts(): void
+    {
         wp_enqueue_script('taxship-parcel', plugins_url('assets/parcel-template.js', dirname(__DIR__, 2) . '/wp_tax_shipping.php'), [], Plugin::VERSION, true);
 
         if (self::canPrintPostage()) {
             wp_enqueue_script(self::LABEL62);
             wp_enqueue_script('taxship-stamp', plugins_url('assets/stamp-upload.js', dirname(__DIR__, 2) . '/wp_tax_shipping.php'), [self::LABEL62], Plugin::VERSION, true);
         }
-
-        return ListPage::page($title, [], $sections, Plugin::VERSION, 'Taxmod Versand');
     }
 
     /** D-1515: every label, the same list as on the page's front with no limit. */
@@ -168,15 +176,18 @@ final class ShippingPage
         ];
         $steps = [['awaiting_payment', __('wartet auf Bezahlung', 'taxmod-shipping')], ['paid', __('bezahlt', 'taxmod-shipping')]];
 
-        return $this->page(__('Etiketten', 'taxmod-shipping'), [['html' => ListPage::record(
-            $purchase->rate->name,
-            $steps,
-            $purchase->isPaid() ? 'paid' : 'awaiting_payment',
-            ListPage::stepButton(__('Alle Etiketten', 'taxmod-shipping'), false, self::url(['view' => 'labels'])),
-            '',
-            [$this->purchaseButtons($purchase)],
-            Table::plain([[__('Feld', 'taxmod-shipping')], [__('Wert', 'taxmod-shipping')]], $facts)
-        )]]);
+        $this->scripts();
+
+        // D-1665: the page kind «Satz» — head «Etiketten – Produkt», status, «← Alle Etiketten» first in the bar, the facts below.
+        return Screen::record(__('Etiketten', 'taxmod-shipping'), [
+            'kind'      => __('Etiketten', 'taxmod-shipping'),
+            'name'      => $purchase->rate->name,
+            'back'      => self::url(['view' => 'labels']),
+            'backLabel' => __('Alle Etiketten', 'taxmod-shipping'),
+            'status'    => StatusBar::status($steps, $purchase->isPaid() ? 'paid' : 'awaiting_payment'),
+            'bar'       => Bar::buttons([$this->purchaseButtons($purchase)]),
+            'details'   => Table::plain([[__('Feld', 'taxmod-shipping')], [__('Wert', 'taxmod-shipping')]], $facts),
+        ], Plugin::VERSION, 'Taxmod Versand');
     }
 
     /**

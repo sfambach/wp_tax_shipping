@@ -5,6 +5,8 @@ namespace TaxmodShipping\WordPress;
 use Taxmod\Core\Description\InputKind;
 use Taxmod\WordPress\Admin\ListPage;
 use Taxmod\WordPress\Admin\RecordPick;
+use Taxmod\WordPress\Admin\Screen;
+use Taxmod\WordPress\Admin\Table;
 use TaxmodShipping\Core\ShippingError;
 
 /**
@@ -60,7 +62,7 @@ final class SettingsPage
             ], ListPage::button(__('Speichern', 'taxmod-shipping'), primary: true, icon: 'saved'))
             . '</form>';
 
-        return ListPage::page(__('Versand', 'taxmod-shipping'), [], [['html' => $form], ['html' => $this->methods()]], Plugin::VERSION, 'Taxmod Versand');
+        return Screen::settings(__('Versand', 'taxmod-shipping'), '', '', $form . $this->methods(), Plugin::VERSION, 'Taxmod Versand');
     }
 
     /** Stefan 07.12.: the shipping methods, seeded from eBay's services with the Post/DHL tariffs (price «gültig ab»). */
@@ -76,7 +78,7 @@ final class SettingsPage
         foreach ((new ShippingMethodStore())->all() as $method) {
             $prices = implode(' · ', array_map(static fn (array $p): string => sprintf(__('ab %1$s: %2$s', 'taxmod-shipping'), wp_date('d.m.Y', (int) strtotime($p['from'])), ListPage::money($p['amount'])), $method->prices));
             $now    = $method->priceOn($today);
-            $rows[] = '<tr><td>' . esc_html($method->name) . '</td><td><code>' . esc_html($method->service) . '</code></td><td>' . ($now === null ? '—' : esc_html(ListPage::money($now))) . '</td><td>' . esc_html($prices) . '</td></tr>';
+            $rows[] = [esc_html($method->name), '<code>' . esc_html($method->service) . '</code>', $now === null ? '—' : esc_html(ListPage::money($now)), esc_html($prices)];
         }
 
         $seed = '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">' . wp_nonce_field(ShippingMethodStore::SEED, '_wpnonce', true, false)
@@ -85,8 +87,7 @@ final class SettingsPage
 
         return '<h3>' . esc_html__('Versandarten', 'taxmod-shipping') . '</h3>'
             . '<p class="description">' . esc_html__('Die Liste kommt aus den Versandservices von eBay (DHL bis DPD); vorhandene bleiben. Preise der Post/DHL bis 31.12.2026 und ab 01.01.2027 werden beim Übernehmen eingetragen, ändern im Datensatz. Welche Versandarten ein Angebot vorbelegt bekommt, sagen die «Versandregeln».', 'taxmod-shipping') . '</p>'
-            . ($rows === [] ? '' : '<table class="widefat striped"><thead><tr><th>' . esc_html__('Versandart', 'taxmod-shipping') . '</th><th>' . esc_html__('eBay-Code', 'taxmod-shipping') . '</th><th>'
-                . esc_html__('Porto heute', 'taxmod-shipping') . '</th><th>' . esc_html__('Preise', 'taxmod-shipping') . '</th></tr></thead><tbody>' . implode('', $rows) . '</tbody></table>')
+            . ($rows === [] ? '' : Table::plain([[__('Versandart', 'taxmod-shipping')], [__('eBay-Code', 'taxmod-shipping')], [__('Porto heute', 'taxmod-shipping')], [__('Preise', 'taxmod-shipping')]], $rows))
             . $seed;
     }
 

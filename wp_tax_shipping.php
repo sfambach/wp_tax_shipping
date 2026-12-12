@@ -3,7 +3,7 @@
 /**
  * Plugin Name:       Taxmod Versand
  * Description:       Shipping for the Taxonomy Modeller: compares the rates of every connected carrier, buys the chosen label on the owner's click and prints it on request.
- * Version:           0.0.31
+ * Version:           0.0.32
  * Requires at least: 6.9
  * Requires PHP:      8.2
  * Author:            Stefan Fambach (SteFam), Claude (Anthropic AI)
@@ -24,7 +24,7 @@ $taxmodShippingAutoloader = __DIR__ . '/vendor/autoload.php';
 if (! is_readable($taxmodShippingAutoloader)) {
     add_action('admin_notices', static function (): void {
         echo '<div class="notice notice-error"><p><strong>Taxmod Versand:</strong> '
-            . esc_html__('run "composer install" in the plugin folder — the autoloader is missing.', 'taxmod-shipping')
+            . esc_html__('Im Plugin-Ordner «composer install» ausführen – der Autoloader fehlt.', 'taxmod-shipping')
             . '</p></div>';
     });
 

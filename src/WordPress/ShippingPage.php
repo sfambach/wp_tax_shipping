@@ -14,6 +14,7 @@ use Taxmod\WordPress\ModelDoor;
 use TaxmodShipping\Core\Address;
 use TaxmodShipping\Core\LabelOrigin;
 use TaxmodShipping\Core\LabelRows;
+use TaxmodShipping\Core\LabelView;
 use TaxmodShipping\Core\LetterRates;
 use TaxmodShipping\Core\MailLabels;
 use TaxmodShipping\Core\Money;
@@ -308,7 +309,8 @@ final class ShippingPage
                 ...$templateRow,
                 ...$sizeRows,
                 $countryRow,
-            ], ListPage::button(__('Tarife vergleichen', 'taxmod-shipping'), primary: true, icon: 'search')
+            // Nacht-Review 12.12., D2 (D-1683): no blue button on page level.
+            ], ListPage::button(__('Tarife vergleichen', 'taxmod-shipping'), icon: 'search')
                 . ($stamp ? ' ' . $this->stampDialog() : ''))
             . '</form>';
     }
@@ -340,7 +342,7 @@ final class ShippingPage
                 esc_html($rate->name) . ($rate === $cheapest ? ' <strong>(' . esc_html__('günstigster', 'taxmod-shipping') . ')</strong>' : ''),
                 esc_html(self::euro($rate->priceCents)),
                 $rate->tracked ? esc_html__('ja', 'taxmod-shipping') : esc_html__('nein', 'taxmod-shipping'),
-                $rate->liabilityEuro > 0 ? esc_html(self::euro($rate->liabilityEuro * 100)) : '–',
+                $rate->liabilityEuro > 0 ? esc_html(self::euro($rate->liabilityEuro * 100)) : '—',
                 $this->buyDialog('taxship-buy-' . $i, $rate, $parcel),
             ];
         }
@@ -351,7 +353,7 @@ final class ShippingPage
         }
 
         return Table::plain(
-            [[__('Dienst', 'taxmod-shipping')], [__('Produkt', 'taxmod-shipping')], [__('Preis', 'taxmod-shipping'), \Taxmod\WordPress\Draw\GridMarkup::NUMBER], [__('Sendungsverfolgung', 'taxmod-shipping')], [__('Haftung', 'taxmod-shipping'), \Taxmod\WordPress\Draw\GridMarkup::NUMBER], ['']],
+            [[__('Dienst', 'taxmod-shipping')], [__('Produkt', 'taxmod-shipping')], [__('Preis', 'taxmod-shipping'), \Taxmod\WordPress\Draw\GridMarkup::NUMBER], [__('Sendungsverfolgung', 'taxmod-shipping')], [__('Haftung', 'taxmod-shipping'), \Taxmod\WordPress\Draw\GridMarkup::NUMBER], [__('Aktionen', 'taxmod-shipping')]],
             $rows,
             esc_html__('Kein angeschlossener Dienst hat ein Angebot für diese Sendung. Dienste werden unter Einstellungen angeschlossen (z. B. DHL mit API-Schlüssel).', 'taxmod-shipping')
         ) . ($failed === '' ? '' : '<p class="description">' . esc_html__('Ohne Antwort:', 'taxmod-shipping') . '</p><ul>' . $failed . '</ul>');
@@ -374,7 +376,8 @@ final class ShippingPage
                 __('%1$s für %2$s: Die Marke kaufst du im Shop der Post (dort auch mit PayPal). Danach hier eintragen; hier fließt kein Geld.', 'taxmod-shipping'),
                 $rate->name,
                 self::euro($rate->priceCents)
-            )) . '</p><p>' . ListPage::button(__('Shop der Post öffnen', 'taxmod-shipping'), $rate->shopUrl, attributes: ['target' => '_blank', 'rel' => 'noopener noreferrer'], icon: 'external') . '</p>'
+            // Nacht-Review 12.12., Nr. 30 (D-1680): no target set by hand — the button opens a foreign site in a new tab and says so (↗).
+            )) . '</p><p>' . ListPage::button(__('Shop der Post öffnen', 'taxmod-shipping'), $rate->shopUrl) . '</p>'
                 . '<label class="taxmod-dialog-line"><span class="taxmod-dialog-line-label">' . esc_html__('Sendungsnummer', 'taxmod-shipping') . '</span>'
                 . ListPage::field(InputKind::Line, 'number', '', ['form' => $formId, 'size' => '24', 'placeholder' => __('falls vorhanden', 'taxmod-shipping')]) . '</label>'
             : '<p>' . esc_html(sprintf(
@@ -439,11 +442,11 @@ final class ShippingPage
                 $rows[] = [
                     esc_html(ListPage::date($purchase->createdAt)),
                     esc_html(self::originWord($row['origin'])),
-                    esc_html($purchase->receiver),
+                    $purchase->receiver === '' ? '—' : esc_html($purchase->receiver),
                     '<a href="' . esc_url(self::url(['label' => $purchase->id])) . '">' . esc_html(strtoupper($purchase->rate->carrier) . ' ' . $purchase->rate->name) . '</a>',
                     esc_html(self::euro($purchase->rate->priceCents)),
                     $purchase->isPaid() ? esc_html__('bezahlt', 'taxmod-shipping') : esc_html__('wartet auf Bezahlung', 'taxmod-shipping'),
-                    esc_html(implode(', ', $purchase->numbers)),
+                    $purchase->numbers === [] ? '—' : esc_html(implode(', ', $purchase->numbers)),
                     self::side($this->purchaseButtons($purchase)),
                 ];
             } elseif ($mail !== null) {
@@ -451,11 +454,12 @@ final class ShippingPage
                 $rows[] = [
                     esc_html(ListPage::date($mail['date'])),
                     esc_html(self::originWord($row['origin'])),
-                    '',
+                    // Nacht-Review 12.12., Nr. 32: an empty value is «—», never an empty cell.
+                    '—',
                     esc_html(strtoupper($mail['carrier']) . ' ' . $mail['cart']),
-                    '',
+                    '—',
                     esc_html__('offen (aus Mail)', 'taxmod-shipping'),
-                    '',
+                    '—',
                     ListPage::iconButton('upload', __('Sendung anlegen und drucken', 'taxmod-shipping'), action: 'taxship-mail-pdf',
                         attributes: ['data-taxship-mail-pdf' => esc_url_raw($pdf), 'data-taxship-mail-cart' => $mail['cart'], 'data-taxship-mail-carrier' => $mail['carrier']]),
                 ];
@@ -467,7 +471,7 @@ final class ShippingPage
             : '';
 
         return Table::plain(
-            [[__('Gekauft', 'taxmod-shipping')], [__('Herkunft', 'taxmod-shipping')], [__('Empfänger', 'taxmod-shipping')], [__('Produkt', 'taxmod-shipping')], [__('Preis', 'taxmod-shipping'), \Taxmod\WordPress\Draw\GridMarkup::NUMBER], [__('Stand', 'taxmod-shipping')], [__('Sendungsnummer', 'taxmod-shipping')], ['']],
+            [[__('Gekauft', 'taxmod-shipping')], [__('Herkunft', 'taxmod-shipping')], [__('Empfänger', 'taxmod-shipping')], [__('Produkt', 'taxmod-shipping')], [__('Preis', 'taxmod-shipping'), \Taxmod\WordPress\Draw\GridMarkup::NUMBER], [__('Stand', 'taxmod-shipping')], [__('Sendungsnummer', 'taxmod-shipping')], [__('Aktionen', 'taxmod-shipping')]],
             $rows,
             esc_html__('Noch keine Etiketten.', 'taxmod-shipping')
         ) . $more;
@@ -491,14 +495,21 @@ final class ShippingPage
 
     private function purchaseButtons(Purchase $purchase): string
     {
-        $post = static fn (string $action, string $icon, string $label, string $extra = ''): string => '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" class="taxmod-inline">'
+        // `$ask`: the question the shared dialog asks before the form is sent.
+        $post = static fn (string $action, string $icon, string $label, string $extra = '', string $ask = ''): string => '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" class="taxmod-inline"' . ($ask === '' ? '' : ListPage::confirm($ask)) . '>'
             . wp_nonce_field($action . $purchase->id, '_wpnonce', true, false)
             . '<input type="hidden" name="action" value="' . esc_attr($action) . '"><input type="hidden" name="purchase" value="' . esc_attr($purchase->id) . '">' . $extra
             . ListPage::iconButton($icon, $label) . '</form>';
+        // Nacht-Review 12.12., A13: a bought shipment never goes at one click — the shared dialog asks first and says what stays.
+        $remove = $post(self::REMOVE, ListPage::ICON_DELETE, __('Sendung löschen (rückgängig machbar)', 'taxmod-shipping'), '', sprintf(
+            /* translators: %s: carrier and product of the shipment */
+            __('Sendung «%s» löschen? Gelöscht wird nur der Eintrag hier; was beim Dienst gekauft ist, bleibt dort gekauft.', 'taxmod-shipping'),
+            trim(strtoupper($purchase->rate->carrier) . ' ' . $purchase->rate->name)
+        ));
         $html = '';
 
         if (! $purchase->isPaid() && $purchase->payUrl !== '') {
-            $html .= ListPage::iconButton('money-alt', __('Beim Dienst bezahlen', 'taxmod-shipping'), $purchase->payUrl, attributes: ['target' => '_blank', 'rel' => 'noopener']) . ' ';
+            $html .= ListPage::iconButton('money-alt', __('Beim Dienst bezahlen', 'taxmod-shipping'), $purchase->payUrl) . ' ';
         }
 
         $html .= $post(self::STATUS, 'update', __('Stand abfragen', 'taxmod-shipping')) . ' ';
@@ -509,7 +520,7 @@ final class ShippingPage
             $html .= ListPage::iconButton(ListPage::ICON_PRINT, __('Gespeicherte Marke drucken (62 mm)', 'taxmod-shipping'), action: 'taxship-kept-pdf',
                 attributes: ['data-taxship-kept-pdf' => esc_url_raw($url), 'data-taxship-carrier' => $purchase->rate->carrier]) . ' ';
 
-            return $html . $post(self::REMOVE, ListPage::ICON_DELETE, __('Sendung löschen (rückgängig machbar)', 'taxmod-shipping'));
+            return $html . $remove;
         }
 
         // D-1507: a stamp bought in the Post shop is a PDF on the owner's disk; the browser crops it to 62 mm and prints it on his click.
@@ -519,7 +530,7 @@ final class ShippingPage
                     attributes: ['data-taxmod-label62-pick' => '', 'data-taxmod-label62-cut-marks' => '']) . ' ';
             }
 
-            return $html . $post(self::REMOVE, ListPage::ICON_DELETE, __('Sendung löschen (rückgängig machbar)', 'taxmod-shipping'));
+            return $html . $remove;
         }
 
         $printers = array_values(array_column(($this->printers ??= new WorkplacePrinters())->all(), 'name'));
@@ -529,7 +540,7 @@ final class ShippingPage
                 . $post(self::PRINT, ListPage::ICON_PRINT, $printers === [] ? __('Etikett drucken', 'taxmod-shipping') : sprintf(/* translators: %s: printer */ __('Etikett drucken auf %s', 'taxmod-shipping'), $printers[0]), '<input type="hidden" name="number" value="' . esc_attr($number) . '">') . ' ';
         }
 
-        return $html . $post(self::REMOVE, ListPage::ICON_DELETE, __('Sendung löschen (rückgängig machbar)', 'taxmod-shipping'));
+        return $html . $remove;
     }
 
     /**
@@ -542,7 +553,11 @@ final class ShippingPage
         $line = static fn (string $name, string $label, array $options = []): string => '<label class="taxmod-dialog-line"><span class="taxmod-dialog-line-label">' . esc_html($label) . '</span>'
             . ListPage::field(InputKind::Line, $name, '', $options + ['form' => $formId, 'size' => '24', 'id' => 'taxship-stamp-' . preg_replace('/\W+/', '-', $name)]) . '</label>';
         $letters = '';
-        foreach (LetterPrices::all() as $letter) {
+        // Nacht-Review 12.12., Nr. 29: the suggestions in the order of their names (free text stays possible, so it stays a suggestion list).
+        $prices = LetterPrices::all();
+        usort($prices, static fn (array $a, array $b): int => strnatcasecmp((string) $a['name'], (string) $b['name']));
+
+        foreach ($prices as $letter) {
             $letters .= '<option value="' . esc_attr((string) $letter['name']) . '" data-cents="' . esc_attr((string) $letter['price_cents']) . '"></option>';
         }
 
@@ -727,32 +742,57 @@ final class ShippingPage
 
     public function status(): string
     {
-        $purchase = $this->purchaseFromPost(self::STATUS);
-        $answer = apply_filters(Plugin::STATUS, null, ['carrier' => $purchase->rate->carrier, 'reference' => $purchase->reference]);
-        $updated = $purchase->withStatus(is_array($answer) ? $answer : null);
+        try {
+            $purchase = $this->purchaseFromPost(self::STATUS);
+            $answer = apply_filters(Plugin::STATUS, null, ['carrier' => $purchase->rate->carrier, 'reference' => $purchase->reference]);
+            $updated = $purchase->withStatus(is_array($answer) ? $answer : null);
 
-        if ($updated != $purchase) {
-            (new ShipmentStore())->update((int) $purchase->id, $updated);
+            if ($updated != $purchase) {
+                (new ShipmentStore())->update((int) $purchase->id, $updated);
+            }
+        } catch (ShippingError $failure) {
+            self::refused($failure);
         }
 
-        return self::url();
+        return self::came();
+    }
+
+    /** What a label's act refuses is said on the view the act came from, not on the front page (Nacht-Review 12.12., Nr. 10). */
+    private static function refused(ShippingError $failure): never
+    {
+        ListPage::fail($failure->getMessage(), self::came());
+    }
+
+    /**
+     * Nacht-Review 12.12., Nr. 10 (D-1377): an act of a label goes back to the view it came from — the single label, «Alle
+     * Etiketten» or the front. `$gone`: the shipment was removed, so its single view is no more and the list of all is the way back.
+     */
+    private static function came(bool $gone = false): string
+    {
+        parse_str((string) wp_parse_url((string) wp_get_referer(), PHP_URL_QUERY), $from);
+
+        return ($from['module'] ?? '') === Plugin::SLUG ? self::url(LabelView::after($from, $gone)) : self::url();
     }
 
     /** Only on the owner's click (D-1496): one job to the default printer of his workplace (D-1502). */
     public function printLabel(): string
     {
-        $purchase = $this->purchaseFromPost(self::PRINT);
-        $number = $this->numberOf($purchase, $_POST);
-        // D-1502: printed on the default printer of the person's workplace, as every label (Stefan 20.11.: no printer of the module's own).
-        $queue = (new WorkplacePrinters())->queue(0);
+        try {
+            $purchase = $this->purchaseFromPost(self::PRINT);
+            $number = $this->numberOf($purchase, $_POST);
+            // D-1502: printed on the default printer of the person's workplace, as every label (Stefan 20.11.: no printer of the module's own).
+            $queue = (new WorkplacePrinters())->queue(0);
 
-        if ($queue === '') {
-            throw new ShippingError(__('An deinem Arbeitsplatz steht kein Drucker: unter Einstellungen › Druck › Arbeitsplätze einen zuordnen und ihn unter Benutzereinstellungen wählen.', 'taxmod-shipping'));
+            if ($queue === '') {
+                throw new ShippingError(__('An deinem Arbeitsplatz steht kein Drucker: unter Einstellungen › Druck › Arbeitsplätze einen zuordnen und ihn unter Benutzereinstellungen wählen.', 'taxmod-shipping'));
+            }
+
+            ModelDoor::shared()->queuePrint($this->label($purchase, $number), 'versand-' . $purchase->rate->carrier, $number, strtoupper($purchase->rate->carrier) . ' ' . $number, 1, ['queue' => $queue]);
+        } catch (ShippingError $failure) {
+            self::refused($failure);
         }
 
-        ModelDoor::shared()->queuePrint($this->label($purchase, $number), 'versand-' . $purchase->rate->carrier, $number, strtoupper($purchase->rate->carrier) . ' ' . $number, 1, ['queue' => $queue]);
-
-        return self::url();
+        return self::came();
     }
 
     /** The label PDF to the browser: the one place this module sends bytes itself (CD-8: a file, not markup). */
@@ -761,7 +801,7 @@ final class ShippingPage
         self::allowed();
         $id = sanitize_text_field(wp_unslash((string) ($_GET['purchase'] ?? '')));
         ListPage::nonce(self::DOWNLOAD . $id);
-        $purchase = (new ShipmentStore())->find((int) $id) ?? throw new ShippingError(__('Diesen Kauf gibt es nicht.', 'taxmod-shipping'));
+        $purchase = (new ShipmentStore())->find((int) $id) ?? throw new ShippingError(__('Diese Sendung gibt es nicht.', 'taxmod-shipping'));
         $number = $this->numberOf($purchase, $_GET);
         $pdf = $this->label($purchase, $number);
 
@@ -813,9 +853,13 @@ final class ShippingPage
 
     public function remove(): string
     {
-        (new ShipmentStore())->remove((int) $this->purchaseFromPost(self::REMOVE)->id);
+        try {
+            (new ShipmentStore())->remove((int) $this->purchaseFromPost(self::REMOVE)->id);
+        } catch (ShippingError $failure) {
+            self::refused($failure);
+        }
 
-        return self::url();
+        return self::came(true);
     }
 
     private function label(Purchase $purchase, string $number): string
@@ -851,7 +895,7 @@ final class ShippingPage
         $id = sanitize_text_field(wp_unslash((string) ($_POST['purchase'] ?? '')));
         ListPage::nonce($action . $id);
 
-        return (new ShipmentStore())->find((int) $id) ?? throw new ShippingError(__('Diesen Kauf gibt es nicht.', 'taxmod-shipping'));
+        return (new ShipmentStore())->find((int) $id) ?? throw new ShippingError(__('Diese Sendung gibt es nicht.', 'taxmod-shipping'));
     }
 
     private static function allowed(): void

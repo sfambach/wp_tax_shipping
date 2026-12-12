@@ -8,6 +8,21 @@
 
 	var chosen = null;
 
+	// Nacht-Review 12.12., Nr. 15: a failure is said in the page's message field (event `taxmod:message`, D-1203), not in a
+	// browser dialog. A page without the field (nobody cancels the event) shows the shared toast.
+	function failed(failure) {
+		var text = taxmodLabel62.failed + ' ' + failure.message;
+		var told = new CustomEvent('taxmod:message', { detail: { text: text, tone: 'bad' }, cancelable: true });
+
+		if (document.dispatchEvent(told)) {
+			var box = document.createElement('div');
+			box.className = 'taxmod-toast taxmod-toast-bad';
+			box.setAttribute('role', 'status');
+			box.textContent = text;
+			document.body.appendChild(box);
+		}
+	}
+
 	function field(name) {
 		return document.querySelector('[form="taxship-stamp-form"][name="' + name + '"]');
 	}
@@ -149,7 +164,7 @@
 			field('carrier').value = button.getAttribute('data-taxship-mail-carrier');
 			await load(pdf, button.getAttribute('data-taxship-mail-cart'));
 		} catch (failure) {
-			window.alert(taxmodLabel62.failed + ' ' + failure.message);
+			failed(failure);
 		} finally {
 			done(button);
 		}
@@ -216,7 +231,7 @@
 		try {
 			await taxmodLabel62.run(await pdfFrom(button.getAttribute('data-taxship-kept-pdf')), '', { cutMarks: button.getAttribute('data-taxship-carrier') === 'post' });
 		} catch (failure) {
-			window.alert(taxmodLabel62.failed + ' ' + failure.message);
+			failed(failure);
 		} finally {
 			done(button);
 		}

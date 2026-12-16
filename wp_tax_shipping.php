@@ -19,12 +19,16 @@ if (! defined('ABSPATH')) {
     exit;
 }
 
+// F20 (D-1500): the source texts are English; the German comes from languages/. The path is known from the start, so a
+// text asked for early is German too; WordPress loads the file on first use.
+add_action('plugins_loaded', static fn () => load_plugin_textdomain('taxmod-shipping', false, dirname(plugin_basename(__FILE__)) . '/languages'), 0);
+
 $taxmodShippingAutoloader = __DIR__ . '/vendor/autoload.php';
 
 if (! is_readable($taxmodShippingAutoloader)) {
     add_action('admin_notices', static function (): void {
         echo '<div class="notice notice-error"><p><strong>Taxmod Versand:</strong> '
-            . esc_html__('Im Plugin-Ordner «composer install» ausführen – der Autoloader fehlt.', 'taxmod-shipping')
+            . esc_html__('Run «composer install» in the plugin folder – the autoloader is missing.', 'taxmod-shipping')
             . '</p></div>';
     });
 

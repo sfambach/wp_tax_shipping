@@ -16,6 +16,6 @@ final class ShippingRights
 
     public static function boot(): void
     {
-        add_filter(Rights::FILTER, static fn (array $rights): array => $rights + [self::SHIP => __('Versand', 'taxmod-shipping')]);
+        add_filter(Rights::FILTER, static fn (array $rights): array => $rights + [self::SHIP => __('Shipping', 'taxmod-shipping')]);
     }
 }

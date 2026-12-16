@@ -22,7 +22,7 @@ final class Settings
     public function sender(): Address
     {
         if ($this->senderContact() === 0) {
-            throw new ShippingError(__('Absender fehlt: unter Einstellungen › Versand einen Kontakt wählen.', 'taxmod-shipping'));
+            throw new ShippingError(__('Sender missing: choose a contact under Settings › Shipping.', 'taxmod-shipping'));
         }
 
         return (new Contacts())->address($this->senderContact());

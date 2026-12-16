@@ -15,7 +15,7 @@ final class LetterPrices
     public static function register(): void
     {
         add_filter(Plugin::CARRIERS, static fn (mixed $carriers): array => (is_array($carriers) ? $carriers : [])
-            + (ShipmentStore::roles()->optional('letter_product') === 0 ? [] : [LetterRates::CARRIER => __('Deutsche Post (Briefe)', 'taxmod-shipping')]));
+            + (ShipmentStore::roles()->optional('letter_product') === 0 ? [] : [LetterRates::CARRIER => __('Deutsche Post (letters)', 'taxmod-shipping')]));
         add_filter(Plugin::RATES, static function (mixed $rates, mixed $parcel = []): array {
             $rates = is_array($rates) ? array_values($rates) : [];
             $r = ShipmentStore::roles();

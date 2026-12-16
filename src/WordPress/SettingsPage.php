@@ -38,9 +38,9 @@ final class SettingsPage
         $firms = $settings->carrierFirms();
         $carrierRows = [];
         foreach (Plugin::carriers() as $code => $label) {
-            $carrierRows[] = ['label' => sprintf(/* translators: %s: carrier */ __('Firma für %s', 'taxmod-shipping'), $label),
+            $carrierRows[] = ['label' => sprintf(/* translators: %s: carrier */ __('Company for %s', 'taxmod-shipping'), $label),
                 'control' => $choice('carrier_firms[' . $code . ']', $firms[$code] ?? 0),
-                'hint' => __('Der Kontakt, der in «Sendungen» als Dienst steht.', 'taxmod-shipping')];
+                'hint' => __('The contact that «Shipments» names as the service.', 'taxmod-shipping')];
         }
         $shown = '';
         if ($chosen > 0) {
@@ -56,14 +56,14 @@ final class SettingsPage
         $form = '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">' . wp_nonce_field(self::SAVE, '_wpnonce', true, false)
             . '<input type="hidden" name="action" value="' . esc_attr(self::SAVE) . '">'
             . ListPage::form([
-                ['label' => __('Absender', 'taxmod-shipping'), 'control' => $choice('sender_contact', $chosen) . $shown, 'hint' => __('Ein Kontakt aus den Stammdaten; seine Adresse steht dort.', 'taxmod-shipping')],
-                ['label' => __('Bestätigung an', 'taxmod-shipping'), 'control' => $input('email', $settings->email(), InputKind::Email), 'for' => 'taxship-email', 'hint' => __('E-Mail für die Kaufbestätigung des Dienstes.', 'taxmod-shipping')],
+                ['label' => __('Sender', 'taxmod-shipping'), 'control' => $choice('sender_contact', $chosen) . $shown, 'hint' => __('A contact from the master data; its address is kept there.', 'taxmod-shipping')],
+                ['label' => __('Confirmation to', 'taxmod-shipping'), 'control' => $input('email', $settings->email(), InputKind::Email), 'for' => 'taxship-email', 'hint' => __('E-mail for the service\'s purchase confirmation.', 'taxmod-shipping')],
                 ...$carrierRows,
             // Nacht-Review 12.12., D2 (D-1683): no blue button on page level.
-            ], ListPage::button(__('Speichern', 'taxmod-shipping'), icon: 'saved'))
+            ], ListPage::button(__('Save', 'taxmod-shipping'), icon: 'saved'))
             . '</form>';
 
-        return Screen::settings(__('Versand-Einstellungen', 'taxmod-shipping'), '', '', $form . $this->methods(), Plugin::VERSION, 'Taxmod Versand');
+        return Screen::settings(__('Shipping settings', 'taxmod-shipping'), '', '', $form . $this->methods(), Plugin::VERSION, 'Taxmod Versand');
     }
 
     /** Stefan 07.12.: the shipping methods, seeded from eBay's services with the Post/DHL tariffs (price «gültig ab»). */
@@ -78,18 +78,18 @@ final class SettingsPage
 
         foreach ((new ShippingMethodStore())->all() as $method) {
             // Nacht-Review 12.12., Nr. 31 (D-1500): the date as the site writes it, not a format written in by hand.
-            $prices = implode(' · ', array_map(static fn (array $p): string => sprintf(__('ab %1$s: %2$s', 'taxmod-shipping'), ListPage::date((string) $p['from']), ListPage::money($p['amount'])), $method->prices));
+            $prices = implode(' · ', array_map(static fn (array $p): string => sprintf(__('from %1$s: %2$s', 'taxmod-shipping'), ListPage::date((string) $p['from']), ListPage::money($p['amount'])), $method->prices));
             $now    = $method->priceOn($today);
             $rows[] = [esc_html($method->name), '<code>' . esc_html($method->service) . '</code>', $now === null ? '—' : esc_html(ListPage::money($now)), esc_html($prices)];
         }
 
         $seed = '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">' . wp_nonce_field(ShippingMethodStore::SEED, '_wpnonce', true, false)
             . '<input type="hidden" name="action" value="' . esc_attr(ShippingMethodStore::SEED) . '">'
-            . ListPage::button(__('Versandarten von eBay übernehmen', 'taxmod-shipping'), icon: 'download') . '</form>';
+            . ListPage::button(__('Take over shipping methods from eBay', 'taxmod-shipping'), icon: 'download') . '</form>';
 
-        return '<h3>' . esc_html__('Versandarten', 'taxmod-shipping') . '</h3>'
-            . '<p class="description">' . esc_html__('Die Liste kommt aus den Versandservices von eBay (DHL bis DPD); vorhandene bleiben. Preise der Post/DHL bis 31.12.2026 und ab 01.01.2027 werden beim Übernehmen eingetragen, ändern im Datensatz. Welche Versandarten ein Angebot vorbelegt bekommt, sagen die «Versandregeln».', 'taxmod-shipping') . '</p>'
-            . ($rows === [] ? '' : Table::plain([[__('Versandart', 'taxmod-shipping')], [__('eBay-Code', 'taxmod-shipping')], [__('Porto heute', 'taxmod-shipping')], [__('Preise', 'taxmod-shipping')]], $rows))
+        return '<h3>' . esc_html__('Shipping methods', 'taxmod-shipping') . '</h3>'
+            . '<p class="description">' . esc_html__('The list comes from eBay\'s shipping services (DHL to DPD); existing ones stay. Post/DHL prices up to 31.12.2026 and from 01.01.2027 are filled in on takeover; change them in the record. Which shipping methods a listing gets preset is up to the «shipping rules».', 'taxmod-shipping') . '</p>'
+            . ($rows === [] ? '' : Table::plain([[__('Shipping method', 'taxmod-shipping')], [__('eBay code', 'taxmod-shipping')], [__('Postage today', 'taxmod-shipping')], [__('Prices', 'taxmod-shipping')]], $rows))
             . $seed;
     }
 
@@ -97,7 +97,7 @@ final class SettingsPage
     public function seed(): string
     {
         if (! current_user_can(\Taxmod\WordPress\Rights::CONFIGURE)) {
-            ListPage::fail(__('Keine Berechtigung.', 'taxmod-shipping'), self::url());
+            ListPage::fail(__('No permission.', 'taxmod-shipping'), self::url());
         }
 
         ListPage::nonce(ShippingMethodStore::SEED);
@@ -108,7 +108,7 @@ final class SettingsPage
         }
 
         if (! is_array($services) || $services === []) {
-            throw new ShippingError(__('eBay hat keine Versandservices genannt (eBay-Modul verbunden?).', 'taxmod-shipping'));
+            throw new ShippingError(__('eBay named no shipping services (eBay module connected?).', 'taxmod-shipping'));
         }
 
         (new ShippingMethodStore())->seed($services);
@@ -120,7 +120,7 @@ final class SettingsPage
     public function save(): string
     {
         if (! current_user_can(\Taxmod\WordPress\Rights::CONFIGURE)) {
-            ListPage::fail(__('Keine Berechtigung.', 'taxmod-shipping'), self::url());
+            ListPage::fail(__('No permission.', 'taxmod-shipping'), self::url());
         }
 
         ListPage::nonce(self::SAVE);
@@ -135,14 +135,14 @@ final class SettingsPage
 
         foreach ([$contact, ...array_values($firms)] as $chosen) {
             if ($chosen > 0 && ! isset($names[$chosen])) {
-                throw new ShippingError(__('Diesen Kontakt gibt es nicht.', 'taxmod-shipping'));
+                throw new ShippingError(__('This contact does not exist.', 'taxmod-shipping'));
             }
         }
 
         // A purchase finds its carrier through its firm; one firm for two carriers would mix them up.
         $taken = array_filter($firms);
         if (count($taken) !== count(array_unique($taken))) {
-            throw new ShippingError(__('Jeder Dienst braucht eine eigene Firma, z. B. «DHL» und «Deutsche Post».', 'taxmod-shipping'));
+            throw new ShippingError(__('Each service needs its own company, e.g. «DHL» and «Deutsche Post».', 'taxmod-shipping'));
         }
 
         (new Settings())->save($contact, sanitize_email($text('email')), array_filter($firms));

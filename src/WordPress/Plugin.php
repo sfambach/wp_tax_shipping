@@ -21,7 +21,7 @@ use Taxmod\WordPress\Admin\ListPage;
  */
 final class Plugin
 {
-    public const VERSION      = '0.0.32';
+    public const VERSION      = '0.0.33';
 
     /**
      * The oldest modeller this release stands on (U3, W1-07): the gate asks it and the notice names it, so the two cannot drift.
@@ -48,7 +48,7 @@ final class Plugin
                 add_action('admin_notices', static function (): void {
                     print '<div class="notice notice-warning"><p><strong>Taxmod Versand:</strong> ' . esc_html(sprintf(
                         /* translators: %s: the oldest Taxonomy Modeller version this release needs */
-                        __('braucht den Taxonomy Modeller %s oder neuer.', 'taxmod-shipping'),
+                        __('needs the Taxonomy Modeller %s or newer.', 'taxmod-shipping'),
                         self::MIN_MODELLER
                     )) . '</p></div>';
                 });
@@ -86,9 +86,9 @@ final class Plugin
      */
     public static function pages(array $pages): array
     {
-        $pages[] = ['slug' => self::SLUG, 'label' => __('Versand', 'taxmod-shipping'), 'area' => 'outbound', 'capability' => ShippingRights::SHIP,
+        $pages[] = ['slug' => self::SLUG, 'label' => __('Shipping', 'taxmod-shipping'), 'area' => 'outbound', 'capability' => ShippingRights::SHIP,
             'render' => static fn (): string => (new ShippingPage())->render()];
-        $pages[] = ['slug' => self::SETTINGS, 'label' => __('Versand', 'taxmod-shipping'), 'area' => 'settings', 'capability' => \Taxmod\WordPress\Rights::CONFIGURE,
+        $pages[] = ['slug' => self::SETTINGS, 'label' => __('Shipping', 'taxmod-shipping'), 'area' => 'settings', 'capability' => \Taxmod\WordPress\Rights::CONFIGURE,
             'render' => static fn (): string => (new SettingsPage())->render()];
 
         return $pages;

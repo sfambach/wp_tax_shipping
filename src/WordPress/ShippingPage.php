@@ -168,11 +168,7 @@ final class ShippingPage
         $facts = [
             [esc_html__('Origin', 'taxmod-shipping'), esc_html(self::originWord(LabelOrigin::of($purchase->reference)))],
             [esc_html__('Bought', 'taxmod-shipping'), esc_html(ListPage::date($purchase->createdAt))],
-            [esc_html__('Service', 'taxmod-shipping'), esc_html(strtoupper($purchase->rate->carrier))],
-            [esc_html__('Product', 'taxmod-shipping'), esc_html($purchase->rate->name)],
             [esc_html__('Price', 'taxmod-shipping'), esc_html(self::euro($purchase->rate->priceCents))],
-            [esc_html__('Recipient', 'taxmod-shipping'), esc_html($purchase->receiver)],
-            [esc_html__('Tracking number', 'taxmod-shipping'), esc_html(implode(', ', $purchase->numbers))],
             [esc_html__('Reference', 'taxmod-shipping'), esc_html($purchase->reference)],
         ];
         $steps = [['awaiting_payment', __('awaiting payment', 'taxmod-shipping')], ['paid', __('paid', 'taxmod-shipping')]];
@@ -185,6 +181,11 @@ final class ShippingPage
             'name'      => $purchase->rate->name,
             'back'      => self::url(['view' => 'labels']),
             'backLabel' => __('All labels', 'taxmod-shipping'),
+            // Stefan 2026-12-18: the modeller's one record head — carrier and product, recipient and tracking; the rest below.
+            'head'      => [
+                'line'  => esc_html(strtoupper($purchase->rate->carrier) . ' · ' . $purchase->rate->name),
+                'facts' => [[__('Recipient', 'taxmod-shipping'), esc_html($purchase->receiver)], [__('Tracking number', 'taxmod-shipping'), esc_html(implode(', ', $purchase->numbers))]],
+            ],
             'status'    => StatusBar::status($steps, $purchase->isPaid() ? 'paid' : 'awaiting_payment'),
             'bar'       => Bar::buttons([$this->purchaseButtons($purchase)]),
             'details'   => Table::plain([[__('Field', 'taxmod-shipping')], [__('Value', 'taxmod-shipping')]], $facts),

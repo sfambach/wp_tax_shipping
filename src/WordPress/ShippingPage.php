@@ -186,6 +186,12 @@ final class ShippingPage
             'back'      => self::url(['view' => 'labels']),
             'backLabel' => __('All labels', 'taxmod-shipping'),
             'status'    => StatusBar::status($steps, $purchase->isPaid() ? 'paid' : 'awaiting_payment'),
+            // Stefan 2026-12-18: the head every record page has — a bought label is no model record, so its main facts only.
+            'head'      => ['facts' => [
+                [__('Recipient', 'taxmod-shipping'), esc_html($purchase->receiver)],
+                [__('Price', 'taxmod-shipping'), esc_html(self::euro($purchase->rate->priceCents))],
+                [__('Tracking number', 'taxmod-shipping'), esc_html(implode(', ', $purchase->numbers) ?: '—')],
+            ]],
             'bar'       => Bar::buttons([$this->purchaseButtons($purchase)]),
             'details'   => Table::plain([[__('Field', 'taxmod-shipping')], [__('Value', 'taxmod-shipping')]], $facts),
         ], Plugin::VERSION, 'Taxmod Versand');

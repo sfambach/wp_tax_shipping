@@ -128,7 +128,8 @@ final class ShippingPage
     {
         $this->scripts();
 
-        return ListPage::page($title, [], $sections, Plugin::VERSION, 'Taxmod Versand');
+        // Stefan 21.12. (G23): the page kind «list», not the old parts.
+        return Screen::list($title, $sections, '', Plugin::VERSION, 'Taxmod Versand');
     }
 
     /** The scripts of every view of this page, the single label's too. */

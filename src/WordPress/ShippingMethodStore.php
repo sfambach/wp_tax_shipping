@@ -15,7 +15,7 @@ use TaxmodShipping\Core\ShippingMethods;
  *   «Versandregel» names (the modeller's rule book, D-1541: «Knoten» against the material's groups, then its filters); [] when none.
  *
  * Seeding (Einstellungen › Versand): eBay's domestic services on ebay.de (`taxmod_ebay_shipping_services`) become methods, one
- * per service code, with the Post/DHL tariffs he named where the name tells the product; prices are his to change after.
+ * per service code, with the Post/DHL tariff of that code; a method without price gets it filled in, prices are his to change after.
  * Without the role «shipping_method» both answer what came in.
  */
 final class ShippingMethodStore
@@ -24,6 +24,7 @@ final class ShippingMethodStore
     public const FOR = 'taxmod_shipping_methods_for';
     public const EBAY_SERVICES = 'taxmod_ebay_shipping_services';
     public const SEED = 'taxship_seed_methods';
+    public const CORRECT = 'taxship_correct_method_prices';
     private const NODE = 1;
 
     /** @var array<int, ShippingMethod>|null */
@@ -143,10 +144,11 @@ final class ShippingMethodStore
     }
 
     /**
-     * Seeds the methods from eBay's services: one record per service code not there yet, with the tariffs the name tells.
+     * Seeds the methods from eBay's services: one record per service code not there yet, with the tariff of its code; a method
+     * already there without any price gets that tariff filled in (22.12.). A method with a price keeps it — his to change.
      *
      * @param array<string, array{name: string, carrier: string}> $services code → name, carrier
-     * @return int how many were made
+     * @return int how many were made or filled
      */
     public function seed(array $services): int
     {
@@ -157,32 +159,38 @@ final class ShippingMethodStore
             return 0;
         }
 
-        $known   = array_flip(array_map(static fn (ShippingMethod $m): string => $m->service, $this->all()));
+        $known = [];
+
+        foreach ($this->all() as $method) {
+            $known[$method->service] = $method;
+        }
+
         $changes = [];
         $n       = 0;
 
         foreach ($services as $code => $service) {
-            if ($code === '' || isset($known[$code])) {
+            $code = (string) $code;
+
+            if ($code === '') {
+                continue;
+            }
+
+            $prices = self::priceParts(ShippingMethods::tariffFor($code));
+
+            if (isset($known[$code])) {
+                if ($known[$code]->prices === [] && $prices !== []) {
+                    $changes[] = ['op' => 'set_values', 'record' => (string) $known[$code]->id, 'values' => [(string) $r->optional('method_prices') => $prices]];
+                    ++$n;
+                }
+
                 continue;
             }
 
             $ref       = 'm' . (++$n);
-            $prices    = [];
-
-            foreach (ShippingMethods::tariffFor($service['name']) as $i => $price) {
-                $prices['p' . $i] = [
-                    (string) $r->optional('price_valid_from')   => $price['from'] . ' 00:00:00',
-                    (string) $r->optional('price_valid_amount') => ['neu' => [
-                        (string) $r->field('money_amount') => number_format($price['amount'], 2, '.', ''),
-                        (string) $r->field('money_unit')   => (string) $r->value('currency_default'),
-                    ]],
-                ];
-            }
-
             $changes[] = ['op' => 'create_record', 'ref' => $ref, 'node' => (string) $node];
             $changes[] = ['op' => 'set_values', 'record' => '@' . $ref, 'values' => array_filter([
                 (string) $r->optional('label')          => $service['name'],
-                (string) $r->optional('method_service') => (string) $code,
+                (string) $r->optional('method_service') => $code,
                 (string) $r->optional('method_carrier') => $service['carrier'],
                 (string) $r->optional('method_prices')  => $prices,
             ], static fn (mixed $v): bool => $v !== '' && $v !== [])];
@@ -195,6 +203,84 @@ final class ShippingMethodStore
         $this->all = null;
 
         return $n;
+    }
+
+    /**
+     * The methods whose prices are still exactly what the seeding by name wrote before 22.12. and that their code prices
+     * otherwise — what «Correct preset prices» changes; a price he changed keeps the method out.
+     *
+     * @return list<array{method: ShippingMethod, prices: list<array{from: string, amount: float}>}>
+     */
+    public function corrections(): array
+    {
+        $out = [];
+
+        foreach ($this->all() as $method) {
+            $prices = ShippingMethods::correction($method);
+
+            if ($prices !== null) {
+                $out[] = ['method' => $method, 'prices' => $prices];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Writes {@see corrections()} in one act: each price takes the tariff of its day; where the code has none the guessed prices
+     * go. The act's change number takes it back (undo_act).
+     *
+     * @return int how many methods were corrected
+     */
+    public function correct(): int
+    {
+        $r       = ShipmentStore::roles();
+        $changes = [];
+        $fixes   = $this->corrections();
+
+        foreach ($fixes as ['method' => $method, 'prices' => $prices]) {
+            $by = array_column($prices, 'amount', 'from');
+
+            foreach ($method->parts as $part) {
+                $changes[] = isset($by[$part['from']])
+                    ? ['op' => 'set_values', 'record' => (string) $part['price'], 'values' => [(string) $r->optional('price_valid_amount') => ['0' => [
+                        (string) $r->field('money_amount') => number_format($by[$part['from']], 2, '.', ''),
+                    ]]]]
+                    : ['op' => 'remove_record', 'record' => (string) $part['price']];
+            }
+        }
+
+        if ($changes !== []) {
+            ModelDoor::inAct(static fn () => ModelDoor::shared()->write($changes));
+        }
+
+        $this->all = null;
+
+        return count($fixes);
+    }
+
+    /**
+     * The price parts for write-data: each a new part «gültig ab» with its amount in the default currency.
+     *
+     * @param list<array{from: string, amount: float}> $tariff
+     * @return array<string, array<string, mixed>>
+     */
+    private static function priceParts(array $tariff): array
+    {
+        $r   = ShipmentStore::roles();
+        $out = [];
+
+        foreach ($tariff as $i => $price) {
+            $out['p' . $i] = [
+                (string) $r->optional('price_valid_from')   => $price['from'] . ' 00:00:00',
+                (string) $r->optional('price_valid_amount') => ['neu' => [
+                    (string) $r->field('money_amount') => number_format($price['amount'], 2, '.', ''),
+                    (string) $r->field('money_unit')   => (string) $r->value('currency_default'),
+                ]],
+            ];
+        }
+
+        return $out;
     }
 
     private static function day(mixed $args): string

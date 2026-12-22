@@ -33,15 +33,46 @@ final class ShippingMethodsTest extends TestCase
         self::assertNull($letter->priceOn('2025-06-01'));
         self::assertNull($methods[31]->priceOn('2026-12-07'));
         self::assertSame(1.8, $letter->toArray('2026-12-07')['price']);
+        self::assertSame([['price' => 41, 'from' => '2027-01-01', 'amount' => 2.35], ['price' => 40, 'from' => '2026-01-01', 'amount' => 1.8]], $letter->parts);
     }
 
-    public function testTariffsByTheProductInTheName(): void
+    /** 22.12. («Es fehlen Preise»): the tariff follows eBay's code — «Brief Groß» is the Großbrief, a parcel's weight counts. */
+    public function testTariffsByEbaysCode(): void
     {
-        self::assertSame([['from' => '2026-01-01', 'amount' => 1.8], ['from' => '2027-01-01', 'amount' => 2.35]], ShippingMethods::tariffFor('Deutsche Post Großbrief'));
-        self::assertSame(5.0, ShippingMethods::tariffFor('Deutsche Post Maxibrief')[1]['amount']);
-        self::assertSame(4.49, ShippingMethods::tariffFor('DHL Päckchen')[1]['amount']);
-        self::assertSame([['from' => '2026-01-01', 'amount' => 6.19], ['from' => '2027-01-01', 'amount' => 6.19]], ShippingMethods::tariffFor('DHL Paket'));
-        self::assertSame([], ShippingMethods::tariffFor('DPD Classic'));
+        $tariff = static fn (string $code): array => array_column(ShippingMethods::tariffFor($code), 'amount', 'from');
+
+        self::assertSame(['2026-01-01' => 1.8, '2027-01-01' => 2.35], $tariff('DE_DEPOST_BRIEF_GROSS'), 'boards go as Großbrief');
+        self::assertSame(['2026-01-01' => 0.95, '2027-01-01' => 1.15], $tariff('DE_DEPOST_BRIEF_STANDARD'));
+        self::assertSame(['2026-01-01' => 1.1, '2027-01-01' => 1.25], $tariff('DE_DEPOST_BRIEF_KOMPAKT'));
+        self::assertSame(['2026-01-01' => 2.9, '2027-01-01' => 5.0], $tariff('DE_DEPOST_BRIEF_MAXI'));
+        self::assertSame(['2026-01-01' => 2.7, '2027-01-01' => 3.1], $tariff('DE_DEPOST_BUECHER_WAREN_MAXI'));
+        self::assertSame(['2026-01-01' => 3.55, '2027-01-01' => 4.0], $tariff('DE_DEPOST_BUECHER_WAREN_MAXI2'), '2000 g with the weight surcharge');
+        self::assertSame(['2026-01-01' => 4.19, '2027-01-01' => 4.49], $tariff('DHL_DE_PAKCHEN_S'));
+        self::assertSame(['2026-01-01' => 6.19, '2027-01-01' => 6.19], $tariff('DE_DHLPaket'));
+        self::assertSame(['2026-01-01' => 7.69, '2027-01-01' => 7.69], $tariff('DHL_DE_PAKET_BIS_5'));
+        self::assertSame(['2026-01-01' => 10.49, '2027-01-01' => 11.49], $tariff('DHL_DE_PAKET_BIS_10'));
+        self::assertSame(['2026-01-01' => 18.99, '2027-01-01' => 19.99], $tariff('DHL_DE_PAKET_BIS_20'));
+        self::assertSame(['2026-01-01' => 23.99, '2027-01-01' => 24.99], $tariff('DHL_DE_PAKET_BIS_31_5'));
+
+        foreach (['DE_DeutschePostBrief', 'DE_deutschePostWarenpost', 'DHL_DE_PAKET_ALTERSSICHT18_10', 'DE_DHLExpress', 'DE_DHLFreightDomestic',
+            'DE_HermesPackchen', 'DE_DPDClassic', 'DE_Einschreiben', 'Deutsche Post Großbrief'] as $none) {
+            self::assertSame([], ShippingMethods::tariffFor($none), $none . ': no tariff on record, nothing guessed');
+        }
+    }
+
+    /** 22.12.: what the seeding by name wrote wrongly is corrected; a price he changed, or a right one, never. */
+    public function testCorrectsOnlyWhatTheSeedingByNameWroteWrongly(): void
+    {
+        $seeded = static fn (float $now, float $next): array => [['from' => '2026-01-01', 'amount' => $now], ['from' => '2027-01-01', 'amount' => $next]];
+        $method = static fn (string $name, string $code, array $prices): \TaxmodShipping\Core\ShippingMethod => new \TaxmodShipping\Core\ShippingMethod(1, $name, $code, '', $prices);
+
+        self::assertSame($seeded(10.49, 11.49), ShippingMethods::correction($method('DHL Paket bis 10 kg', 'DHL_DE_PAKET_BIS_10', $seeded(6.19, 6.19))));
+        self::assertSame($seeded(3.55, 4.0), ShippingMethods::correction($method('Deutsche Post Warensendung 2000g', 'DE_DEPOST_BUECHER_WAREN_MAXI2', $seeded(2.7, 3.1))));
+        self::assertSame([], ShippingMethods::correction($method('DHL Paket bis 2 kg mit Alterssichtprüfung ab 18 Jahre', 'DHL_DE_PAKET_ALTERSSICHT18_2', $seeded(6.19, 6.19))), 'no tariff: the guess goes');
+        self::assertSame([], ShippingMethods::correction($method('Hermes Päckchen', 'DE_HermesPackchen', $seeded(4.19, 4.49))));
+        self::assertNull(ShippingMethods::correction($method('DHL Paket bis 10 kg', 'DHL_DE_PAKET_BIS_10', $seeded(6.19, 6.99))), 'changed by him');
+        self::assertNull(ShippingMethods::correction($method('DHL Paket bis 2 kg', 'DHL_DE_PAKET_BIS_2', $seeded(6.19, 6.19))), 'right already');
+        self::assertNull(ShippingMethods::correction($method('Deutsche Post Brief Groß', 'DE_DEPOST_BRIEF_GROSS', [])), 'empty: filled by the takeover');
     }
 
     /** Stefan 22.12.: the «+» of a chooser of «Versandarten» leads to Einstellungen › Versand; other nodes keep their address. */

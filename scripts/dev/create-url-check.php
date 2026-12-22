@@ -34,9 +34,11 @@ $check = static function (string $what, bool $ok) use (&$failed): void {
 
 $methods = ShipmentStore::roles()->optional('shipping_method');
 
-// A test site without «Versandarten» (the seed brings none): inside the bracket the node of the shipments stands in for it.
+// A test site without «Versandarten» (the seed brings none): inside the bracket a node is made for it (rolled back).
 if ($methods === 0) {
-    \Taxmod\WordPress\ModelDoor::adoptRoles(['nodes' => ['shipping_method' => ShipmentStore::roles()->optional('shipment')]]);
+    $parent = array_values(array_filter(\Taxmod\WordPress\ModelDoor::roles()->toArray()['nodes'] ?? [], static fn (mixed $id): bool => (int) $id > 0))[0] ?? 0;
+    $node   = $parent > 0 ? \Taxmod\WordPress\ModelDoor::shared()->createChild((int) $parent, 'Versandarten (create-url-check)') : 0;
+    \Taxmod\WordPress\ModelDoor::adoptRoles(['nodes' => ['shipping_method' => $node]]);
     $methods = ShipmentStore::roles()->optional('shipping_method');
 }
 

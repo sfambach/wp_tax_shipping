@@ -36,8 +36,10 @@ $methods = ShipmentStore::roles()->optional('shipping_method');
 
 // A test site without «Versandarten» (the seed brings none): inside the bracket a node is made for it (rolled back).
 if ($methods === 0) {
-    $parent = array_values(array_filter(\Taxmod\WordPress\ModelDoor::roles()->toArray()['nodes'] ?? [], static fn (mixed $id): bool => (int) $id > 0))[0] ?? 0;
-    $node   = $parent > 0 ? \Taxmod\WordPress\ModelDoor::shared()->createChild((int) $parent, 'Versandarten (create-url-check)') : 0;
+    // Node 1 is the model's root; the stand-in goes below its first child, as a module's list would.
+    $door   = \Taxmod\WordPress\ModelDoor::shared();
+    $parent = (int) (array_key_first($door->children(1)) ?? 1);
+    $node   = $door->createChild($parent, 'Versandarten (create-url-check)');
     \Taxmod\WordPress\ModelDoor::adoptRoles(['nodes' => ['shipping_method' => $node]]);
     $methods = ShipmentStore::roles()->optional('shipping_method');
 }

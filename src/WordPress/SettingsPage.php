@@ -3,6 +3,8 @@
 namespace TaxmodShipping\WordPress;
 
 use Taxmod\Core\Description\InputKind;
+use Taxmod\Core\Renderer\Control;
+use Taxmod\WordPress\Draw\ControlMarkup;
 use Taxmod\WordPress\Admin\ListPage;
 use Taxmod\WordPress\Admin\RecordPick;
 use Taxmod\WordPress\Admin\Screen;
@@ -59,8 +61,9 @@ final class SettingsPage
                 ['label' => __('Sender', 'taxmod-shipping'), 'control' => $choice('sender_contact', $chosen) . $shown, 'hint' => __('A contact from the master data; its address is kept there.', 'taxmod-shipping')],
                 ['label' => __('Confirmation to', 'taxmod-shipping'), 'control' => $input('email', $settings->email(), InputKind::Email), 'for' => 'taxship-email', 'hint' => __('E-mail for the service\'s purchase confirmation.', 'taxmod-shipping')],
                 ...$carrierRows,
-            // Nacht-Review 12.12., D2 (D-1683): no blue button on page level.
-            ], ListPage::button(__('Save', 'taxmod-shipping'), icon: 'saved'))
+            // Nacht-Review 12.12., D2 (D-1683): no blue button on page level. Stefan 22.12. (G28): the renderer's save button — the
+            // diskette alone, grey until something here changed, like the Wareneingang.
+            ], ControlMarkup::button(Control::saving('submit', '1', __('Save', 'taxmod-shipping'), __('Save', 'taxmod-shipping'))))
             . '</form>';
 
         return Screen::settings(__('Shipping settings', 'taxmod-shipping'), '', '', $form . $this->methods(), Plugin::VERSION, 'Taxmod Versand');

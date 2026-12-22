@@ -43,4 +43,14 @@ final class ShippingMethodsTest extends TestCase
         self::assertSame([['from' => '2026-01-01', 'amount' => 6.19], ['from' => '2027-01-01', 'amount' => 6.19]], ShippingMethods::tariffFor('DHL Paket'));
         self::assertSame([], ShippingMethods::tariffFor('DPD Classic'));
     }
+
+    /** Stefan 22.12.: the «+» of a chooser of «Versandarten» leads to Einstellungen › Versand; other nodes keep their address. */
+    public function testPlusOfShippingMethodsLeadsToTheSettings(): void
+    {
+        $settings = 'https://example.test/settings#taxship-methods';
+
+        self::assertSame($settings, \TaxmodShipping\WordPress\ShippingMethodStore::createUrl('', 77, 77, $settings));
+        self::assertSame('https://example.test/tree', \TaxmodShipping\WordPress\ShippingMethodStore::createUrl('https://example.test/tree', 12, 77, $settings));
+        self::assertSame('', \TaxmodShipping\WordPress\ShippingMethodStore::createUrl('', 77, 0, $settings), 'without the role nothing changes');
+    }
 }

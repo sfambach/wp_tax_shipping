@@ -37,6 +37,18 @@ final class ShippingMethodStore
         add_filter(self::FOR, static fn (mixed $previous, mixed $args = []): mixed => is_array($previous) || ShipmentStore::roles()->optional('shipping_rule') === 0
             ? $previous
             : (new self())->forThing(is_array($args) ? (int) ($args['thing'] ?? 0) : 0), 10, 2);
+        // Stefan 22.12. («versandart + macht nix»): methods come from eBay's services, never by hand — the «+» of a chooser of
+        // «Versandarten» leads to Einstellungen › Versand, where «Take over shipping methods from eBay» makes them.
+        add_filter(self::CREATE_URL, static fn (mixed $url, int $node = 0): mixed => self::createUrl($url, $node, ShipmentStore::roles()->optional('shipping_method'), SettingsPage::url() . '#taxship-methods'), 5, 2);
+    }
+
+    /** The modeller's `taxmod_record_create_url` (D-1666): where a record of a node is made from a record dialog. */
+    public const CREATE_URL = 'taxmod_record_create_url';
+
+    /** Einstellungen › Versand for the node of the shipping methods; any other node keeps what came in. */
+    public static function createUrl(mixed $url, int $node, int $methods, string $settings): mixed
+    {
+        return $methods > 0 && $node === $methods ? $settings : $url;
     }
 
     /** @return array<int, ShippingMethod> by name */

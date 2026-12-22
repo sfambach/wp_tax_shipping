@@ -87,7 +87,7 @@ final class SettingsPage
             . '<input type="hidden" name="action" value="' . esc_attr(ShippingMethodStore::SEED) . '">'
             . ListPage::button(__('Take over shipping methods from eBay', 'taxmod-shipping'), icon: 'download') . '</form>';
 
-        return '<h3>' . esc_html__('Shipping methods', 'taxmod-shipping') . '</h3>'
+        return '<h3 id="taxship-methods">' . esc_html__('Shipping methods', 'taxmod-shipping') . '</h3>'
             . '<p class="description">' . esc_html__('The list comes from eBay\'s shipping services (DHL to DPD); existing ones stay. Post/DHL prices up to 31.12.2026 and from 01.01.2027 are filled in on takeover; change them in the record. Which shipping methods a listing gets preset is up to the «shipping rules».', 'taxmod-shipping') . '</p>'
             . ($rows === [] ? '' : Table::plain([[__('Shipping method', 'taxmod-shipping')], [__('eBay code', 'taxmod-shipping')], [__('Postage today', 'taxmod-shipping')], [__('Prices', 'taxmod-shipping')]], $rows))
             . $seed;

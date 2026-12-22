@@ -21,7 +21,7 @@ use Taxmod\WordPress\Admin\ListPage;
  */
 final class Plugin
 {
-    public const VERSION      = '0.0.38';
+    public const VERSION      = '0.0.39';
 
     /**
      * The oldest modeller this release stands on (U3, W1-07): the gate asks it and the notice names it, so the two cannot drift.
@@ -71,6 +71,7 @@ final class Plugin
                 }
                 add_action('admin_post_' . SettingsPage::SAVE, ListPage::acting([new SettingsPage(), 'save'], SettingsPage::url()));
                 add_action('admin_post_' . ShippingMethodStore::SEED, ListPage::acting([new SettingsPage(), 'seed'], SettingsPage::url()));
+                add_action('admin_post_' . ShippingMethodStore::CORRECT, ListPage::acting([new SettingsPage(), 'correct'], SettingsPage::url()));
             }
         }, 20);
     }

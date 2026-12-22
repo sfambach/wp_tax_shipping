@@ -3,6 +3,8 @@
 namespace TaxmodShipping\WordPress;
 
 use Taxmod\Core\Description\InputKind;
+use Taxmod\Core\Renderer\Control;
+use Taxmod\WordPress\Draw\ControlMarkup;
 use Taxmod\WordPress\Admin\ListPage;
 use Taxmod\WordPress\Admin\RecordPick;
 use Taxmod\WordPress\Admin\Screen;
@@ -59,8 +61,9 @@ final class SettingsPage
                 ['label' => __('Sender', 'taxmod-shipping'), 'control' => $choice('sender_contact', $chosen) . $shown, 'hint' => __('A contact from the master data; its address is kept there.', 'taxmod-shipping')],
                 ['label' => __('Confirmation to', 'taxmod-shipping'), 'control' => $input('email', $settings->email(), InputKind::Email), 'for' => 'taxship-email', 'hint' => __('E-mail for the service\'s purchase confirmation.', 'taxmod-shipping')],
                 ...$carrierRows,
-            // Nacht-Review 12.12., D2 (D-1683): no blue button on page level.
-            ], ListPage::button(__('Save', 'taxmod-shipping'), icon: 'saved'))
+            // Nacht-Review 12.12., D2 (D-1683): no blue button on page level. Stefan 22.12. (G28): the renderer's save button — the
+            // diskette alone, grey until something here changed, like the Wareneingang.
+            ], ControlMarkup::button(Control::saving('submit', '1', __('Save', 'taxmod-shipping'), __('Save', 'taxmod-shipping'))))
             . '</form>';
 
         return Screen::settings(__('Shipping settings', 'taxmod-shipping'), '', '', $form . $this->methods(), Plugin::VERSION, 'Taxmod Versand');
@@ -80,6 +83,8 @@ final class SettingsPage
             // Nacht-Review 12.12., Nr. 31 (D-1500): the date as the site writes it, not a format written in by hand.
             $prices = implode(' · ', array_map(static fn (array $p): string => sprintf(__('from %1$s: %2$s', 'taxmod-shipping'), ListPage::date((string) $p['from']), ListPage::money($p['amount'])), $method->prices));
             $now    = $method->priceOn($today);
+            // 22.12.: a method without a tariff on record stays empty — say so instead of an empty cell.
+            $prices = $prices === '' ? __('No tariff on record — enter the price in the record.', 'taxmod-shipping') : $prices;
             $rows[] = [esc_html($method->name), '<code>' . esc_html($method->service) . '</code>', $now === null ? '—' : esc_html(ListPage::money($now)), esc_html($prices)];
         }
 
@@ -88,9 +93,47 @@ final class SettingsPage
             . ListPage::button(__('Take over shipping methods from eBay', 'taxmod-shipping'), icon: 'download') . '</form>';
 
         return '<h3 id="taxship-methods">' . esc_html__('Shipping methods', 'taxmod-shipping') . '</h3>'
-            . '<p class="description">' . esc_html__('The list comes from eBay\'s shipping services (DHL to DPD); existing ones stay. Post/DHL prices up to 31.12.2026 and from 01.01.2027 are filled in on takeover; change them in the record. Which shipping methods a listing gets preset is up to the «shipping rules».', 'taxmod-shipping') . '</p>'
+            . '<p class="description">' . esc_html__('The list comes from eBay\'s shipping services (DHL to DPD); existing ones stay. Post/DHL prices up to 31.12.2026 and from 01.01.2027 are filled in on takeover, also where a method has no price yet; a price already there is never overwritten, change it in the record. Which shipping methods a listing gets preset is up to the «shipping rules».', 'taxmod-shipping') . '</p>'
             . ($rows === [] ? '' : Table::plain([[__('Shipping method', 'taxmod-shipping')], [__('eBay code', 'taxmod-shipping')], [__('Postage today', 'taxmod-shipping')], [__('Prices', 'taxmod-shipping')]], $rows))
-            . $seed;
+            . $seed . $this->corrections();
+    }
+
+    /**
+     * 22.12.: prices the seeding by name wrote wrongly (6,19 € on every DHL parcel …) and that he never changed — listed with the
+     * tariff they get, corrected only on his click.
+     */
+    private function corrections(): string
+    {
+        $rows = [];
+
+        foreach ((new ShippingMethodStore())->corrections() as ['method' => $method, 'prices' => $prices]) {
+            $money  = static fn (array $list): string => implode(' · ', array_map(static fn (array $p): string => sprintf(__('from %1$s: %2$s', 'taxmod-shipping'), ListPage::date((string) $p['from']), ListPage::money($p['amount'])), $list));
+            $rows[] = [esc_html($method->name), esc_html($money($method->prices)), esc_html($prices === [] ? __('none (no tariff on record)', 'taxmod-shipping') : $money($prices))];
+        }
+
+        if ($rows === []) {
+            return '';
+        }
+
+        return '<h4>' . esc_html__('Preset prices to correct', 'taxmod-shipping') . '</h4>'
+            . '<p class="description">' . esc_html__('These prices were preset by the name and do not fit the method; you have not changed them. Prices you changed are not listed.', 'taxmod-shipping') . '</p>'
+            . Table::plain([[__('Shipping method', 'taxmod-shipping')], [__('Now', 'taxmod-shipping')], [__('Becomes', 'taxmod-shipping')]], $rows)
+            . '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">' . wp_nonce_field(ShippingMethodStore::CORRECT, '_wpnonce', true, false)
+            . '<input type="hidden" name="action" value="' . esc_attr(ShippingMethodStore::CORRECT) . '">'
+            . ListPage::button(__('Correct preset prices', 'taxmod-shipping'), icon: 'update') . '</form>';
+    }
+
+    /** admin-post: the listed preset prices take their tariff; prices he changed are never touched. */
+    public function correct(): string
+    {
+        if (! current_user_can(\Taxmod\WordPress\Rights::CONFIGURE)) {
+            ListPage::fail(__('No permission.', 'taxmod-shipping'), self::url());
+        }
+
+        ListPage::nonce(ShippingMethodStore::CORRECT);
+        (new ShippingMethodStore())->correct();
+
+        return self::url() . '#taxship-methods';
     }
 
     /** admin-post: eBay's services become shipping methods (one per code); nothing is overwritten. */

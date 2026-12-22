@@ -8,13 +8,17 @@ namespace TaxmodShipping\Core;
  */
 final class ShippingMethod
 {
-    /** @param list<array{from: string, amount: float}> $prices oldest first, `from` as Y-m-d */
+    /**
+     * @param list<array{from: string, amount: float}> $prices oldest first, `from` as Y-m-d
+     * @param list<array{price: int, from: string, amount: float}> $parts the price records behind them, for a correction
+     */
     public function __construct(
         public readonly int $id,
         public readonly string $name,
         public readonly string $service,
         public readonly string $carrier,
         public readonly array $prices,
+        public readonly array $parts = [],
     ) {
     }
 

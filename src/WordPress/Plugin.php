@@ -30,7 +30,7 @@ final class Plugin
      * R12 (D-1661): ListPage::button icon/action, iconButton attributes; R1 (D-1501): DecimalText::typed;
      * Screen, Bar, Table and StatusBar with 0.2.313 (D-1665).
      */
-    public const MIN_MODELLER = '0.2.441'; // Screen::list sections since 0.2.438 (wp-taxonomy-modeler#892).
+    public const MIN_MODELLER = '1.0.0'; // Logistik 1.0: every logistics module needs Modeller 1.0. Before: Screen::list sections since 0.2.438 (wp-taxonomy-modeler#892).
 
     public const SLUG         = 'taxmod-versand';
     public const SETTINGS     = 'taxmod-versand-einstellungen';

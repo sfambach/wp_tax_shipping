@@ -41,6 +41,14 @@ final class ShipmentsTest extends TestCase
         self::assertArrayNotHasKey((string) self::id('fields', 'shipment_sale'), $shipment);
     }
 
+    /** 2.0 item 64 (provisional): a shipment bought for a sale names it in «Verkauf». */
+    public function testShipmentForASaleNamesIt(): void
+    {
+        $values = (new ShipmentChanges(self::roles()))->bought(self::purchase(), null, 55, 77, 0, 4711)[1]['values'];
+
+        self::assertSame('4711', $values[(string) self::id('fields', 'shipment_sale')]);
+    }
+
     public function testExistingContactIsReferenced(): void
     {
         $changes = (new ShipmentChanges(self::roles()))->bought(self::purchase(), new Parcel(800, 30, 20, 8), 55, 77, 0);

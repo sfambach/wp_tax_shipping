@@ -45,10 +45,13 @@ final class ShipmentStore
         return $this->all()[$id] ?? null;
     }
 
-    /** One act: a typed receiver becomes a contact, the purchase a record of «Sendungen». @return int the record id */
-    public function add(Purchase $purchase, ?Parcel $parcel, int|Address $receiver, int $sender, int $carrierFirm): int
+    /**
+     * One act: a typed receiver becomes a contact, the purchase a record of «Sendungen». 2.0 item 64 (provisional): opened from a
+     * sale, the shipment names it in «Verkauf» (149000110532). @return int the record id
+     */
+    public function add(Purchase $purchase, ?Parcel $parcel, int|Address $receiver, int $sender, int $carrierFirm, int $sale = 0): int
     {
-        $answer = $this->door()->write((new ShipmentChanges(self::roles()))->bought($purchase, $parcel, $receiver, $sender, $carrierFirm));
+        $answer = $this->door()->write((new ShipmentChanges(self::roles()))->bought($purchase, $parcel, $receiver, $sender, $carrierFirm, $sale));
 
         return (int) ($answer['refs']['shipment'] ?? 0);
     }

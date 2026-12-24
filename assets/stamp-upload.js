@@ -199,7 +199,12 @@
 
 			return keep(chosen).then(function () {
 				form.dataset.printed = '1';
-				form.submit();
+				// Stefan 24.12. «nicht neu laden»: sent as a submit, so the modeller's live forms record it in place.
+				if (form.requestSubmit) {
+					form.requestSubmit();
+				} else {
+					form.submit();
+				}
 			});
 		});
 	});

@@ -84,6 +84,20 @@ final class ShippingPage
         return Plugin::moduleUrl(Plugin::SLUG, $query);
     }
 
+    /** 2.0 item 64 (provisional): the sale this page was opened for («Zum Versand» at a sale), 0 without one. */
+    private static function sale(): int
+    {
+        return absint($_REQUEST['sale'] ?? 0);
+    }
+
+    /** 2.0 item 64: the sale carried through comparing and buying, so the shipment names it. */
+    private static function saleField(): string
+    {
+        $sale = self::sale();
+
+        return $sale > 0 ? '<input type="hidden" name="sale" value="' . esc_attr((string) $sale) . '">' : '';
+    }
+
     public function render(): string
     {
         if (! current_user_can(ShippingRights::SHIP)) {
@@ -311,7 +325,7 @@ final class ShippingPage
         $stamp = self::canPrintPostage();
 
         return ($stamp ? $this->stampForm() : '') . '<form method="get" action="' . esc_url(admin_url('admin.php')) . '">'
-            . '<input type="hidden" name="page" value="taxmod-lager-modul"><input type="hidden" name="module" value="' . esc_attr(Plugin::SLUG) . '">'
+            . '<input type="hidden" name="page" value="taxmod-lager-modul"><input type="hidden" name="module" value="' . esc_attr(Plugin::SLUG) . '">' . self::saleField()
             . ListPage::form([
                 ...$templateRow,
                 ...$sizeRows,
@@ -371,7 +385,7 @@ final class ShippingPage
         $formId = $switch . '-form';
         $field = static fn (string $name, string $label): string => '<label class="taxmod-dialog-line"><span class="taxmod-dialog-line-label">' . esc_html($label) . '</span>'
             . ListPage::field($name === 'email' ? InputKind::Email : InputKind::Line, 'receiver[' . $name . ']', '', ['form' => $formId, 'size' => '24']) . '</label>';
-        $hidden = '';
+        $hidden = self::saleField();
         foreach ($parcel->toArray() as $name => $value) {
             $hidden .= '<input type="hidden" name="' . esc_attr($name) . '" value="' . esc_attr((string) $value) . '">';
         }
@@ -590,7 +604,7 @@ final class ShippingPage
     private function stampForm(): string
     {
         return '<form id="' . esc_attr(self::STAMP_FORM) . '" method="post" action="' . esc_url(admin_url('admin-post.php')) . '" data-taxship-stamp-form>'
-            . wp_nonce_field(self::STAMP, '_wpnonce', true, false)
+            . wp_nonce_field(self::STAMP, '_wpnonce', true, false) . self::saleField()
             . '<input type="hidden" name="action" value="' . esc_attr(self::STAMP) . '"></form>';
     }
 
@@ -637,7 +651,7 @@ final class ShippingPage
         $rate = new Rate($carrier, 'stamp', $product, $cents, $number !== '', 0);
         $reference = $cart === '' ? LabelOrigin::reference(LabelOrigin::UPLOAD, current_time('YmdHis')) : LabelOrigin::reference(LabelOrigin::MAIL, $cart);
         $purchase = Purchase::bought('', $rate, $name, ['carrier' => $carrier, 'reference' => $reference, 'state' => 'paid', 'numbers' => $number === '' ? [] : [$number]], current_time('mysql'));
-        $id = (new ShipmentStore())->add($purchase, null, $contact, $settings->senderContact(), $firm);
+        $id = (new ShipmentStore())->add($purchase, null, $contact, $settings->senderContact(), $firm, self::sale());
         $kept = $this->keep($id, (string) wp_unslash((string) ($_POST['stamp_pdf'] ?? '')));
 
         if ($cart !== '') {
@@ -742,7 +756,7 @@ final class ShippingPage
             ? ['carrier' => $rate->carrier, 'reference' => LabelOrigin::reference(LabelOrigin::SHOP, current_time('YmdHis')), 'state' => 'paid', 'numbers' => $number === '' ? [] : [$number]]
             : apply_filters(Plugin::BUY, null, $rate->toArray(), ['sender' => $sender->toArray(), 'receiver' => $receiver->toArray(), 'email' => $settings->email()]);
         $purchase = Purchase::bought('', $rate, $receiver->name, is_array($answer) ? $answer : null, current_time('mysql'));
-        (new ShipmentStore())->add($purchase, $parcel, $contact > 0 ? $contact : $typed, $settings->senderContact(), $firm);
+        (new ShipmentStore())->add($purchase, $parcel, $contact > 0 ? $contact : $typed, $settings->senderContact(), $firm, self::sale());
 
         return self::url();
     }

@@ -27,7 +27,7 @@ final class ShipmentChanges
      * @param int|Address $receiver a contact record, or an address typed in the dialog (becomes a contact)
      * @return list<array<string, mixed>>
      */
-    public function bought(Purchase $purchase, Parcel $parcel, int|Address $receiver, int $sender, int $carrierFirm, int $sale = 0): array
+    public function bought(Purchase $purchase, ?Parcel $parcel, int|Address $receiver, int $sender, int $carrierFirm, int $sale = 0): array
     {
         $r = $this->roles;
         $changes = [];
@@ -37,7 +37,8 @@ final class ShipmentChanges
             $changes[] = ['op' => 'set_values', 'record' => '@receiver', 'values' => $this->contactValues($receiver)];
             $receiverValue = '@receiver';
         } else {
-            $receiverValue = (string) $receiver;
+            // D-1510, Stefan 20.11.: a stamp from the Post shop may go without a stored receiver (privacy) — then none is written.
+            $receiverValue = $receiver > 0 ? (string) $receiver : '';
         }
 
         $values = array_filter([
@@ -46,10 +47,14 @@ final class ShipmentChanges
             (string) $r->field('shipment_carrier')   => $carrierFirm > 0 ? (string) $carrierFirm : '',
             (string) $r->field('shipment_product')   => $purchase->rate->name,
             (string) $r->field('shipment_price')     => ['neu' => $this->amount(Money::decimal($purchase->rate->priceCents), 'currency_default')],
-            (string) $r->field('shipment_weight')    => ['neu' => $this->amount((string) $parcel->weightGrams, 'unit_gram')],
-            (string) $r->field('shipment_length')    => ['neu' => $this->amount((string) $parcel->lengthCm, 'unit_metre', 'prefix_centi')],
-            (string) $r->field('shipment_width')     => ['neu' => $this->amount((string) $parcel->widthCm, 'unit_metre', 'prefix_centi')],
-            (string) $r->field('shipment_height')    => ['neu' => $this->amount((string) $parcel->heightCm, 'unit_metre', 'prefix_centi')],
+            // A stamp bought in the Post shop comes without a measured parcel (D-1507): its sizes stay empty, never guessed.
+            (string) $r->field('shipment_weight')    => $parcel === null ? '' : ['neu' => $this->amount((string) $parcel->weightGrams, 'unit_gram')],
+            // D-1532: the three edges are one «Abmessung», the combined field the rest of the model uses for sizes.
+            (string) $r->field('shipment_dimension') => $parcel === null ? '' : ['neu' => [
+                (string) $r->field('dimension_length') => ['neu' => $this->amount((string) $parcel->lengthCm, 'unit_metre', 'prefix_centi')],
+                (string) $r->field('dimension_width')  => ['neu' => $this->amount((string) $parcel->widthCm, 'unit_metre', 'prefix_centi')],
+                (string) $r->field('dimension_height') => ['neu' => $this->amount((string) $parcel->heightCm, 'unit_metre', 'prefix_centi')],
+            ]],
             (string) $r->field('shipment_state')     => (string) $r->value($purchase->isPaid() ? 'shipment_paid' : 'shipment_awaiting_payment'),
             (string) $r->field('shipment_number')    => self::numbers($purchase),
             (string) $r->field('shipment_reference') => $purchase->reference,

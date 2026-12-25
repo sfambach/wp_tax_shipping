@@ -21,8 +21,17 @@ use Taxmod\WordPress\Admin\ListPage;
  */
 final class Plugin
 {
-    public const VERSION      = '0.0.3';
-    public const MIN_MODELLER = '0.2.172';
+    public const VERSION      = '1.9.1';
+
+    /**
+     * The oldest modeller this release stands on (U3, W1-07): the gate asks it and the notice names it, so the two cannot drift.
+     * A plain string — read before the modeller is loaded, it must name none of its classes (outage of 26.11.2026).
+     *
+     * R12 (D-1661): ListPage::button icon/action, iconButton attributes; R1 (D-1501): DecimalText::typed;
+     * Screen, Bar, Table and StatusBar with 0.2.313 (D-1665).
+     */
+    public const MIN_MODELLER = '1.9.0'; // Logistik 1.0: every logistics module needs Modeller 1.0. Before: Screen::list sections since 0.2.438 (wp-taxonomy-modeler#892).
+
     public const SLUG         = 'taxmod-versand';
     public const SETTINGS     = 'taxmod-versand-einstellungen';
 
@@ -38,8 +47,8 @@ final class Plugin
             if (! self::modellerFits()) {
                 add_action('admin_notices', static function (): void {
                     print '<div class="notice notice-warning"><p><strong>Taxmod Versand:</strong> ' . esc_html(sprintf(
-                        /* translators: %s: version */
-                        __('needs the Taxonomy Modeller %s or later.', 'taxmod-shipping'),
+                        /* translators: %s: the oldest Taxonomy Modeller version this release needs */
+                        __('needs the Taxonomy Modeller %s or newer.', 'taxmod-shipping'),
                         self::MIN_MODELLER
                     )) . '</p></div>';
                 });
@@ -47,9 +56,13 @@ final class Plugin
                 return;
             }
 
+            // D-1632: the right «Versand» is this module's, not the modeller's.
+            ShippingRights::boot();
             add_filter('taxmod_logistics_pages', self::pages(...));
             Contacts::register();
             LetterPrices::register();
+            SizeClassStore::register();
+            ShippingMethodStore::register();
 
             if (\Taxmod\WordPress\Plugin::handlesAdminActions()) {
                 $page = new ShippingPage();
@@ -57,13 +70,15 @@ final class Plugin
                     add_action('admin_post_' . $act, ListPage::acting([$page, $method], ShippingPage::url()));
                 }
                 add_action('admin_post_' . SettingsPage::SAVE, ListPage::acting([new SettingsPage(), 'save'], SettingsPage::url()));
+                add_action('admin_post_' . ShippingMethodStore::SEED, ListPage::acting([new SettingsPage(), 'seed'], SettingsPage::url()));
+                add_action('admin_post_' . ShippingMethodStore::CORRECT, ListPage::acting([new SettingsPage(), 'correct'], SettingsPage::url()));
             }
         }, 20);
     }
 
     private static function modellerFits(): bool
     {
-        return class_exists(\Taxmod\WordPress\Plugin::class) && version_compare(\Taxmod\WordPress\Plugin::VERSION, self::MIN_MODELLER, '>=');
+        return class_exists(\Taxmod\WordPress\Plugin::class, false) && version_compare(\Taxmod\WordPress\Plugin::VERSION, self::MIN_MODELLER, '>=');
     }
 
     /**
@@ -72,9 +87,9 @@ final class Plugin
      */
     public static function pages(array $pages): array
     {
-        $pages[] = ['slug' => self::SLUG, 'label' => __('Versand', 'taxmod-shipping'), 'area' => 'outbound', 'capability' => \Taxmod\WordPress\Plugin::CAPABILITY,
+        $pages[] = ['slug' => self::SLUG, 'label' => __('Shipping', 'taxmod-shipping'), 'area' => 'outbound', 'capability' => ShippingRights::SHIP,
             'render' => static fn (): string => (new ShippingPage())->render()];
-        $pages[] = ['slug' => self::SETTINGS, 'label' => __('Versand', 'taxmod-shipping'), 'area' => 'settings', 'capability' => \Taxmod\WordPress\Plugin::CAPABILITY,
+        $pages[] = ['slug' => self::SETTINGS, 'label' => __('Shipping', 'taxmod-shipping'), 'area' => 'settings', 'capability' => \Taxmod\WordPress\Rights::CONFIGURE,
             'render' => static fn (): string => (new SettingsPage())->render()];
 
         return $pages;

@@ -49,7 +49,7 @@ final class Contacts
             return $roles;
         });
         add_action('admin_init', static function (): void {
-            if (! current_user_can(\Taxmod\WordPress\Plugin::CAPABILITY)) {
+            if (! current_user_can(\Taxmod\WordPress\Rights::CONFIGURE)) {
                 return;
             }
 
@@ -73,7 +73,7 @@ final class Contacts
     /** @throws ShippingError */
     public function address(int $contact): Address
     {
-        $door = new ModelDoor();
+        $door = ModelDoor::shared();
 
         return (new ContactAddress($this->fields()))->of($contact, static fn (array $ids): array => $door->valuesOf($ids));
     }
@@ -85,28 +85,66 @@ final class Contacts
      */
     public function names(): array
     {
-        $roles = ModelDoor::roles();
-        $root = $roles->find('nodes', 'contact') ?? 0;
+        return array_map(static fn (array $contact): string => $contact['name'], $this->read()['contacts']);
+    }
+
+    /**
+     * D-1488: the contacts as the modeller's chooser wants them — the node tree under Kontakt, each node with its contacts by name.
+     *
+     * @return list<array{depth: int, name: string, records: array<int, string>, node: int}>
+     */
+    public function pickTree(): array
+    {
+        $read = $this->read();
+        $records = [];
+        foreach ($read['contacts'] as $id => $contact) {
+            $records[$contact['node']][$id] = $contact['name'];
+        }
+
+        $depth = [];
+        $rows = [];
+        foreach ($read['tree'] as $node => $row) {
+            $depth[$node] = isset($depth[$row['parent']]) ? $depth[$row['parent']] + 1 : 0;
+            $rows[] = ['depth' => $depth[$node], 'name' => $row['name'], 'records' => $records[$node] ?? [], 'node' => $node];
+        }
+
+        return $rows;
+    }
+
+    /** @var array{tree: array<int, array{name: string, parent: int, class: string, hidden: bool}>, contacts: array<int, array{name: string, node: int}>}|null */
+    private ?array $read = null;
+
+    /** @return array{tree: array<int, array{name: string, parent: int, class: string, hidden: bool}>, contacts: array<int, array{name: string, node: int}>} */
+    private function read(): array
+    {
+        if ($this->read !== null) {
+            return $this->read;
+        }
+
+        $root = ModelDoor::roles()->find('nodes', 'contact') ?? 0;
 
         if ($root === 0) {
-            return [];
+            return $this->read = ['tree' => [], 'contacts' => []];
         }
 
-        $door = new ModelDoor();
-        $records = array_keys($door->recordsOf(array_keys($door->subtree($root)['steps']), 5000));
+        $door = ModelDoor::shared();
+        $tree = $door->tree($root);
+        $nodeOf = $door->recordsOf(array_keys($tree), 5000);
         $fields = $this->fields();
-        $names = [];
+        $contacts = [];
 
-        foreach ($records === [] ? [] : $door->valuesOf($records) as $id => $values) {
+        $valuesOf = $nodeOf === [] ? [] : $door->valuesOf(array_keys($nodeOf));
+
+        foreach ($nodeOf as $id => $node) {
+            $values = $valuesOf[$id] ?? [];
             $name = trim(($values[$fields['contact_first_name'] ?? 0][0] ?? '') . ' ' . ($values[$fields['firm_name'] ?? 0][0] ?? ''));
-            if ($name !== '') {
-                $names[(int) $id] = $name;
-            }
+            // A contact made in the chooser may have no name yet (D-1509); it still stands, shown by its number.
+            $contacts[(int) $id] = ['name' => $name !== '' ? $name : '#' . $id, 'node' => (int) $node];
         }
 
-        asort($names, SORT_NATURAL | SORT_FLAG_CASE);
+        uasort($contacts, static fn (array $a, array $b): int => strnatcasecmp($a['name'], $b['name']));
 
-        return $names;
+        return $this->read = ['tree' => $tree, 'contacts' => $contacts];
     }
 
     /** @return array<string, int> */

@@ -42,7 +42,7 @@ final class ShippingMethodStore
         // 2.0 G4: the method of eBay's service code, so a sale from eBay is preset with what the buyer chose.
         add_filter(self::OF_SERVICE, static fn (mixed $previous, mixed $service = ''): mixed => (is_int($previous) && $previous > 0) || ShipmentStore::roles()->optional('shipping_method') === 0
             ? $previous
-            : (new self())->ofService(is_string($service) ? $service : ''), 10, 2);
+            : self::shared()->ofService(is_string($service) ? $service : ''), 10, 2);
         // Stefan 22.12. («versandart + macht nix»): methods come from eBay's services, never by hand — the «+» of a chooser of
         // «Versandarten» leads to Einstellungen › Versand, where «Take over shipping methods from eBay» makes them.
         add_filter(self::CREATE_URL, static fn (mixed $url, int $node = 0): mixed => self::createUrl($url, $node, ShipmentStore::roles()->optional('shipping_method'), SettingsPage::url() . '#taxship-methods'), 5, 2);
@@ -55,6 +55,14 @@ final class ShippingMethodStore
     public static function createUrl(mixed $url, int $node, int $methods, string $settings): mixed
     {
         return $methods > 0 && $node === $methods ? $settings : $url;
+    }
+
+    private static ?self $shared = null;
+
+    /** One store per request for the filters asked once per row (Prüftor D-1844, CD-7): all() reads the methods once. */
+    public static function shared(): self
+    {
+        return self::$shared ??= new self();
     }
 
     /** 2.0 G4: `apply_filters('taxmod_shipping_method_of_service', 0, $code)` → the method with eBay's service code, or 0. */

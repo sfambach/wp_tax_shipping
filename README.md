@@ -20,6 +20,14 @@ Größenklasse») and sales point at them (roles `size_class`, `size_class_*`, `
   factor 0.8; the typical weight must not pass the class's heaviest; never below the pieces' own largest class (the
   «Kuvert» without tracking is the customer's choice, not proposed for a piece of «klein»). Used by the sales module at «Packen».
 
+## Shipping method of a parcel (2.0 G4)
+
+Stefan 27.12.2026 (card «Ja, in 2.0 bauen»): the parcel form has «Versandart», a record of «Versandarten». Opened for a sale
+(«Zum Versand»), it is preset with the sale's method (`taxmod_sales_shipping_method`, the sales module: chosen at «Packen» or
+eBay's of the order); a choice in the form wins. The rates of the method's carrier (by eBay's service code, else its carrier's
+name) come first and are marked, the others stay below; its postage stands above them. For other modules:
+`taxmod_shipping_method_of_service` (eBay service code) → the method with that code, 0 when none.
+
 ## Development
 
 `composer install`, then `vendor/bin/phpunit` (core suite, no WordPress).

@@ -136,5 +136,10 @@ return [
         'Weight and all three dimensions must be above 0; the country is a code like DE.' => 'Gewicht und alle drei Maße müssen über 0 liegen; das Land ist ein Kürzel wie DE.',
         'Width'                                                                          => 'Breite',
         'yes'                                                                            => 'ja',
+        'fits the shipping method' => 'passt zur Versandart',
+        'What the buyer chose; preset from the sale. Rates of its carrier come first.' => 'Was der Käufer gewählt hat; vorbelegt aus dem Verkauf. Tarife dieses Versanddienstes stehen oben.',
+        'Shipping method: %s (no postage on record).' => 'Versandart: %s (kein Porto hinterlegt).',
+        'Shipping method: %1$s, postage %2$s.' => 'Versandart: %1$s, Porto %2$s.',
+        'Its carrier has no connected service here; all rates are shown.' => 'Für ihren Versanddienst ist hier nichts angebunden; alle Tarife werden gezeigt.',
     ],
 ];

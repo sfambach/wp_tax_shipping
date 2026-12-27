@@ -17,6 +17,7 @@ use TaxmodShipping\Core\LabelRows;
 use TaxmodShipping\Core\LabelView;
 use TaxmodShipping\Core\LetterRates;
 use TaxmodShipping\Core\MailLabels;
+use TaxmodShipping\Core\MethodRates;
 use TaxmodShipping\Core\Money;
 use TaxmodShipping\Core\Parcel;
 use TaxmodShipping\Core\ParcelInput;
@@ -24,6 +25,7 @@ use TaxmodShipping\Core\Purchase;
 use TaxmodShipping\Core\Rate;
 use TaxmodShipping\Core\RateComparison;
 use TaxmodShipping\Core\ShippingError;
+use TaxmodShipping\Core\ShippingMethod;
 
 /**
  * «Warenausgang › Versand»: the parcel, the offers of every carrier cheapest first, and the labels bought. Money moves
@@ -74,6 +76,12 @@ final class ShippingPage
 
     private ?ParcelControls $parcelControls = null;
 
+    /** @var array<int, ShippingMethod>|null */
+    private ?array $methods = null;
+
+    /** 2.0 G4: the sales module's shipping method of a sale, `apply_filters(SALE_METHOD, 0, $sale)` → method id or 0. */
+    public const SALE_METHOD = 'taxmod_sales_shipping_method';
+
     /** D-1515: the labels on the page's front; the rest are behind «Alle Etiketten». */
     private const SHORT_LIST = 5;
 
@@ -122,7 +130,7 @@ final class ShippingPage
         }
 
         if ($parcel instanceof Parcel) {
-            $sections[] = ['title' => __('Rates', 'taxmod-shipping'), 'html' => $this->offers($parcel)];
+            $sections[] = ['title' => __('Rates', 'taxmod-shipping'), 'html' => $this->offers($parcel, $this->method($source))];
         } elseif (is_string($parcel)) {
             $sections[] = ['html' => '<div class="notice notice-warning inline"><p>' . esc_html($parcel) . '</p></div>'];
         }
@@ -330,6 +338,7 @@ final class ShippingPage
                 ...$templateRow,
                 ...$sizeRows,
                 $countryRow,
+                ...$this->methodRow($source),
             // Nacht-Review 12.12., D2 (D-1683): no blue button on page level.
             ], ListPage::button(__('Compare rates', 'taxmod-shipping'), icon: 'search')
                 . ($stamp ? ' ' . $this->stampDialog() : ''))
@@ -346,21 +355,83 @@ final class ShippingPage
         return $this->countries ??= new Countries();
     }
 
+    /** @return array<int, ShippingMethod> the shipping methods by id; [] without the node «Versandarten» */
+    private function methods(): array
+    {
+        return $this->methods ??= (new ShippingMethodStore())->all();
+    }
+
+    /**
+     * 2.0 G4: the method the parcel goes by — the one chosen in the form; before any choice, the sale's (the sales module
+     * keeps it, preset from eBay's order); null for none.
+     *
+     * @param array<string, mixed> $source
+     */
+    private function method(array $source): ?ShippingMethod
+    {
+        $id = array_key_exists('method', $source)
+            ? absint($source['method'])
+            : (self::sale() > 0 ? absint(apply_filters(self::SALE_METHOD, 0, self::sale())) : 0);
+
+        return $this->methods()[$id] ?? null;
+    }
+
+    /**
+     * 2.0 G4: «Versandart» in the parcel form, from the records of «Versandarten»; none while there are none.
+     *
+     * @param array<string, mixed> $source
+     * @return list<array{label: string, control: string, hint?: string}>
+     */
+    private function methodRow(array $source): array
+    {
+        if ($this->methods() === []) {
+            return [];
+        }
+
+        $names = array_map(static fn (ShippingMethod $m): string => $m->name, $this->methods());
+        $tree  = [['depth' => 0, 'name' => __('Shipping methods', 'taxmod-shipping'), 'records' => $names, 'node' => ShipmentStore::roles()->optional('shipping_method')]];
+
+        return [[
+            'label'   => __('Shipping method', 'taxmod-shipping'),
+            'control' => RecordPick::field('method', $tree, $this->method($source)?->id),
+            'hint'    => __('What the buyer chose; preset from the sale. Rates of its carrier come first.', 'taxmod-shipping'),
+        ]];
+    }
+
+    /** 2.0 G4: what the chosen method says above the rates — its name and today's postage, or that no service fits it. */
+    private function methodNote(?ShippingMethod $method, string $carrier): string
+    {
+        if ($method === null) {
+            return '';
+        }
+
+        $price = $method->priceOn(current_time('Y-m-d'));
+        $text  = $price === null
+            ? sprintf(/* translators: %s: shipping method */ __('Shipping method: %s (no postage on record).', 'taxmod-shipping'), $method->name)
+            : sprintf(/* translators: 1: shipping method, 2: postage */ __('Shipping method: %1$s, postage %2$s.', 'taxmod-shipping'), $method->name, self::euro((int) round($price * 100)));
+
+        return '<p class="description">' . esc_html($text)
+            . ($carrier === '' ? ' ' . esc_html__('Its carrier has no connected service here; all rates are shown.', 'taxmod-shipping') : '') . '</p>';
+    }
+
     private function compare(Parcel $parcel): RateComparison
     {
         return RateComparison::of((array) apply_filters(Plugin::RATES, [], $parcel->toArray()));
     }
 
-    private function offers(Parcel $parcel): string
+    private function offers(Parcel $parcel, ?ShippingMethod $method = null): string
     {
         $comparison = $this->compare($parcel);
         $cheapest = $comparison->cheapest();
+        $carrier = $method === null ? '' : MethodRates::carrierOf($method->service, $method->carrier);
         $rows = [];
 
-        foreach ($comparison->offers as $i => $rate) {
+        // 2.0 G4: the rates of the chosen method's carrier first, marked; the order of each part stays cheapest first.
+        foreach (MethodRates::first(array_values($comparison->offers), $carrier) as $i => $rate) {
             $rows[] = [
                 esc_html(strtoupper($rate->carrier)),
-                esc_html($rate->name) . ($rate === $cheapest ? ' <strong>(' . esc_html__('cheapest', 'taxmod-shipping') . ')</strong>' : ''),
+                esc_html($rate->name) . ($rate === $cheapest ? ' <strong>(' . esc_html__('cheapest', 'taxmod-shipping') . ')</strong>' : '')
+                    . (MethodRates::fits($rate, $carrier) ? ' <strong>(' . esc_html__('fits the shipping method', 'taxmod-shipping') . ')</strong>' : ''),
                 esc_html(self::euro($rate->priceCents)),
                 $rate->tracked ? esc_html__('yes', 'taxmod-shipping') : esc_html__('no', 'taxmod-shipping'),
                 $rate->liabilityEuro > 0 ? esc_html(self::euro($rate->liabilityEuro * 100)) : '—',
@@ -373,7 +444,7 @@ final class ShippingPage
             $failed .= '<li><strong>' . esc_html(strtoupper($carrier)) . ':</strong> ' . esc_html($reason) . '</li>';
         }
 
-        return Table::plain(
+        return $this->methodNote($method, $carrier) . Table::plain(
             [[__('Service', 'taxmod-shipping')], [__('Product', 'taxmod-shipping')], [__('Price', 'taxmod-shipping'), \Taxmod\WordPress\Draw\GridMarkup::NUMBER], [__('Tracking', 'taxmod-shipping')], [__('Liability', 'taxmod-shipping'), \Taxmod\WordPress\Draw\GridMarkup::NUMBER], [__('Actions', 'taxmod-shipping')]],
             $rows,
             esc_html__('No connected service has an offer for this shipment. Services are connected under Settings (e.g. DHL with an API key).', 'taxmod-shipping')

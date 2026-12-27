@@ -12,7 +12,8 @@ use TaxmodShipping\Core\ShippingMethods;
  * - `apply_filters('taxmod_shipping_methods', null, ['day' => 'Y-m-d'])` → list of {@see ShippingMethod::toArray()} with the
  *   price of that day (default today);
  * - `apply_filters('taxmod_shipping_methods_for', null, ['thing' => material])` → list of method ids the first holding
- *   «Versandregel» names (the modeller's rule book, D-1541: «Knoten» against the material's groups, then its filters); [] when none.
+ *   «Versandregel» names (the modeller's rule book, D-1541: «Knoten» against the material's groups, then its filters); [] when none;
+ * - `apply_filters('taxmod_shipping_method_of_service', 0, $code)` → the method with eBay's service code, 0 when none (2.0 G4).
  *
  * Seeding (Einstellungen › Versand): eBay's domestic services on ebay.de (`taxmod_ebay_shipping_services`) become methods, one
  * per service code, with the Post/DHL tariff of that code; a method without price gets it filled in, prices are his to change after.
@@ -38,6 +39,10 @@ final class ShippingMethodStore
         add_filter(self::FOR, static fn (mixed $previous, mixed $args = []): mixed => is_array($previous) || ShipmentStore::roles()->optional('shipping_rule') === 0
             ? $previous
             : (new self())->forThing(is_array($args) ? (int) ($args['thing'] ?? 0) : 0), 10, 2);
+        // 2.0 G4: the method of eBay's service code, so a sale from eBay is preset with what the buyer chose.
+        add_filter(self::OF_SERVICE, static fn (mixed $previous, mixed $service = ''): mixed => (is_int($previous) && $previous > 0) || ShipmentStore::roles()->optional('shipping_method') === 0
+            ? $previous
+            : (new self())->ofService(is_string($service) ? $service : ''), 10, 2);
         // Stefan 22.12. («versandart + macht nix»): methods come from eBay's services, never by hand — the «+» of a chooser of
         // «Versandarten» leads to Einstellungen › Versand, where «Take over shipping methods from eBay» makes them.
         add_filter(self::CREATE_URL, static fn (mixed $url, int $node = 0): mixed => self::createUrl($url, $node, ShipmentStore::roles()->optional('shipping_method'), SettingsPage::url() . '#taxship-methods'), 5, 2);
@@ -50,6 +55,23 @@ final class ShippingMethodStore
     public static function createUrl(mixed $url, int $node, int $methods, string $settings): mixed
     {
         return $methods > 0 && $node === $methods ? $settings : $url;
+    }
+
+    /** 2.0 G4: `apply_filters('taxmod_shipping_method_of_service', 0, $code)` → the method with eBay's service code, or 0. */
+    public const OF_SERVICE = 'taxmod_shipping_method_of_service';
+
+    /** The first method (by name) with that eBay service code; 0 when none has it. */
+    public function ofService(string $service): int
+    {
+        $service = trim($service);
+
+        foreach ($service === '' ? [] : $this->all() as $method) {
+            if (strcasecmp($method->service, $service) === 0) {
+                return $method->id;
+            }
+        }
+
+        return 0;
     }
 
     /** @return array<int, ShippingMethod> by name */

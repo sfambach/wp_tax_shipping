@@ -112,28 +112,14 @@ final class ShippingMethodStore
             return $this->formats;
         }
 
-        $r = ShipmentStore::roles();
+        $out = [];
 
-        if ($r->optional('letter_product') === 0) {
-            return $this->formats = [];
-        }
-
-        $door    = ModelDoor::shared();
-        $records = $door->records($r->optional('letter_product'));
-        $roles   = ['letter_max_length', 'letter_max_width', 'letter_max_height', 'letter_max_weight'];
-        $parts   = self::pointedAt($records, array_map(static fn (string $role): int => $r->optional($role), $roles));
-        $parts   = $parts === [] ? [] : $door->valuesOf($parts);
-        $out     = [];
-
-        foreach ($records as $id => $values) {
-            $part  = static fn (string $role): array => $parts[(int) (($values[$r->optional($role)] ?? [])[0] ?? 0)] ?? [];
-            $edges = array_filter([Packagings::scaled($r, $part('letter_max_length'), -3), Packagings::scaled($r, $part('letter_max_width'), -3), Packagings::scaled($r, $part('letter_max_height'), -3)]);
-            $grams = Packagings::scaled($r, $part('letter_max_weight'), 0);
-            $size  = implode(' × ', array_map(static fn (int $mm): string => rtrim(rtrim(number_format_i18n($mm / 10, 1), '0'), ',.'), $edges));
+        foreach ($this->letterLimits() as $id => ['grams' => $grams, 'edges' => $edges]) {
+            $size = implode(' × ', array_map(static fn (int $mm): string => rtrim(rtrim(number_format_i18n($mm / 10, 1), '0'), ',.'), $edges));
 
             if ($size !== '' || $grams > 0) {
                 /* translators: 1: largest size such as «35,3 × 25 × 2 cm», 2: weight such as «500 g» */
-                $out[(int) $id] = trim(sprintf(__('up to %1$s %2$s', 'taxmod-shipping'), $size === '' ? '' : $size . ' cm' . ($grams > 0 ? ',' : ''), $grams > 0 ? number_format_i18n($grams) . ' g' : ''));
+                $out[$id] = trim(sprintf(__('up to %1$s %2$s', 'taxmod-shipping'), $size === '' ? '' : $size . ' cm' . ($grams > 0 ? ',' : ''), $grams > 0 ? number_format_i18n($grams) . ' g' : ''));
             }
         }
 
@@ -300,7 +286,7 @@ final class ShippingMethodStore
 
             $prices = self::priceParts(ShippingMethods::tariffFor($code));
 
-            $letter = $letters[ShippingMethods::LETTER_OF_CODE[$code] ?? ''] ?? 0;
+            $letter = $letters[ShippingMethods::LETTER_RANK_OF_CODE[$code] ?? -1] ?? 0;
 
             if (isset($known[$code])) {
                 $fill = array_filter([
@@ -336,26 +322,45 @@ final class ShippingMethodStore
         return $n;
     }
 
-    /** @return array<string, int> letter product «Name» → record, for linking eBay's letter codes (28.12.) */
+    /** @return list<int> the letter products smallest first, for linking eBay's letter codes (28.12.); [] without the roles */
     private function letterProducts(): array
     {
         $r = ShipmentStore::roles();
 
-        if ($r->optional('letter_product') === 0 || $r->optional('method_letter') === 0) {
-            return [];
+        return $r->optional('letter_product') === 0 || $r->optional('method_letter') === 0 ? [] : ShippingMethods::lettersBySize($this->letterLimits());
+    }
+
+    /** @var array<int, array{grams: int, edges: list<int>}>|null letter product → its limits, read once (CD-7) */
+    private ?array $limits = null;
+
+    /** @return array<int, array{grams: int, edges: list<int>}> */
+    private function letterLimits(): array
+    {
+        if ($this->limits !== null) {
+            return $this->limits;
         }
 
-        $out = [];
+        $r = ShipmentStore::roles();
 
-        foreach (ModelDoor::shared()->records($r->optional('letter_product')) as $id => $values) {
-            $name = trim((string) (($values[$r->optional('letter_name')] ?? [])[0] ?? ''));
-
-            if ($name !== '') {
-                $out[$name] ??= (int) $id;
-            }
+        if ($r->optional('letter_product') === 0) {
+            return $this->limits = [];
         }
 
-        return $out;
+        $door    = ModelDoor::shared();
+        $records = $door->records($r->optional('letter_product'));
+        $roles   = ['letter_max_length', 'letter_max_width', 'letter_max_height', 'letter_max_weight'];
+        $parts   = self::pointedAt($records, array_map(static fn (string $role): int => $r->optional($role), $roles));
+        $parts   = $parts === [] ? [] : $door->valuesOf($parts);
+        $out     = [];
+
+        foreach ($records as $id => $values) {
+            $part  = static fn (string $role): array => $parts[(int) (($values[$r->optional($role)] ?? [])[0] ?? 0)] ?? [];
+            $edges = array_values(array_filter([Packagings::scaled($r, $part('letter_max_length'), -3), Packagings::scaled($r, $part('letter_max_width'), -3), Packagings::scaled($r, $part('letter_max_height'), -3)]));
+            rsort($edges);
+            $out[(int) $id] = ['grams' => Packagings::scaled($r, $part('letter_max_weight'), 0), 'edges' => $edges];
+        }
+
+        return $this->limits = $out;
     }
 
     /**

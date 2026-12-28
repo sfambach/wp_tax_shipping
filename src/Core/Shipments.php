@@ -43,4 +43,33 @@ final class Shipments
 
         return $out;
     }
+
+    /**
+     * Stefan 28.12.2026: what «Übergeben» tells the sales channel — the tracking numbers and the carrier of every shipment
+     * bought for the sales asked, read from «Sendungen» (field «Verkauf»). A sale without a numbered shipment is left out.
+     *
+     * @param array<int, array<int, list<string>>> $records record id → relation id → values (the node «Sendungen»)
+     * @param array<int, string> $carriers firm id → carrier code
+     * @param list<int> $sales
+     * @return array<int, array{carrier: string, numbers: list<string>}> sale id → carrier code and numbers, newest shipment first
+     */
+    public static function numbersOfSales(ShipmentRoles $r, array $records, array $carriers, array $sales): array
+    {
+        $first = static fn (array $values, string $role): string => (string) (($values[$r->field($role)] ?? [])[0] ?? '');
+        $out   = [];
+        krsort($records);
+
+        foreach ($records as $values) {
+            $sale    = (int) $first($values, 'shipment_sale');
+            $numbers = array_values(array_filter(array_map('strval', $values[$r->field('shipment_number')] ?? []), static fn (string $n): bool => trim($n) !== ''));
+
+            if ($sale < 1 || ! in_array($sale, $sales, true) || $numbers === [] || isset($out[$sale])) {
+                continue;
+            }
+
+            $out[$sale] = ['carrier' => $carriers[(int) $first($values, 'shipment_carrier')] ?? '', 'numbers' => $numbers];
+        }
+
+        return $out;
+    }
 }

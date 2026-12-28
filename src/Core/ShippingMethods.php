@@ -35,7 +35,7 @@ final class ShippingMethods
             }
 
             usort($prices, static fn (array $a, array $b): int => $a['from'] <=> $b['from']);
-            $out[(int) $id] = new ShippingMethod((int) $id, $first($values, 'label') ?: '#' . $id, $first($values, 'method_service'), $first($values, 'method_carrier'), $prices, $held);
+            $out[(int) $id] = new ShippingMethod((int) $id, $first($values, 'label') ?: '#' . $id, $first($values, 'method_service'), $first($values, 'method_carrier'), $prices, $held, (int) $first($values, 'method_letter'));
         }
 
         uasort($out, static fn (ShippingMethod $a, ShippingMethod $b): int => strcasecmp($a->name, $b->name));
@@ -59,6 +59,17 @@ final class ShippingMethods
 
         return $tariff === null ? [] : [['from' => '2026-01-01', 'amount' => $tariff[0]], ['from' => '2027-01-01', 'amount' => $tariff[1]]];
     }
+
+    /**
+     * The letter product of eBay's letter codes (Stefan 28.12.: «Großbrief vom Maxi nicht unterscheiden»): its format is what tells them
+     * apart. Matched against the letter product's «Name»; «Deutsche Post Brief» names no format and keeps none.
+     */
+    public const LETTER_OF_CODE = [
+        'DE_DEPOST_BRIEF_STANDARD' => 'Standardbrief',
+        'DE_DEPOST_BRIEF_KOMPAKT'  => 'Kompaktbrief',
+        'DE_DEPOST_BRIEF_GROSS'    => 'Großbrief',
+        'DE_DEPOST_BRIEF_MAXI'     => 'Maxibrief',
+    ];
 
     /** Stefan 07.12.: boards go as Großbrief — the first tariff to hold. @var array<string, array{float, float}> */
     private const TARIFFS = [

@@ -30,7 +30,7 @@ final class Plugin
      * R12 (D-1661): ListPage::button icon/action, iconButton attributes; R1 (D-1501): DecimalText::typed;
      * Screen, Bar, Table and StatusBar with 0.2.313 (D-1665).
      */
-    public const MIN_MODELLER = '1.9.11'; // D-1862: taxmod_offer_words (prices and formats in the choice of «Versandarten»). Logistik 1.0: every logistics module needs Modeller 1.0. Before: Screen::list sections since 0.2.438 (wp-taxonomy-modeler#892).
+    public const MIN_MODELLER = '1.9.11'; // Einstellungen › Prozesse (D-1861); D-1862: taxmod_offer_words (prices and formats in the choice of «Versandarten»). Logistik 1.0: every logistics module needs Modeller 1.0. Before: Screen::list sections since 0.2.438 (wp-taxonomy-modeler#892).
 
     public const SLUG         = 'taxmod-versand';
     public const SETTINGS     = 'taxmod-versand-einstellungen';
@@ -90,7 +90,8 @@ final class Plugin
         // Stefan 28.12.2026: postage and label are part of «Versand › Packen»; the page is opened from there, no menu point of its own.
         $pages[] = ['slug' => self::SLUG, 'label' => __('Postage and label', 'taxmod-shipping'), 'area' => 'outbound', 'path' => [__('Shipping', 'taxmod-shipping')],
             'hidden' => true, 'capability' => ShippingRights::SHIP, 'render' => static fn (): string => (new ShippingPage())->render()];
-        $pages[] = ['slug' => self::SETTINGS, 'label' => __('Shipping', 'taxmod-shipping'), 'area' => 'settings', 'capability' => \Taxmod\WordPress\Rights::CONFIGURE,
+        // Stefan 28.12.2026 (card «Ja, 6 Seiten»): the shipping settings stand under Einstellungen › Prozesse › Versand.
+        $pages[] = ['slug' => self::SETTINGS, 'label' => __('Shipping', 'taxmod-shipping'), 'area' => 'settings', 'process' => 'shipping', 'capability' => \Taxmod\WordPress\Rights::CONFIGURE,
             'render' => static fn (): string => (new SettingsPage())->render()];
 
         return $pages;

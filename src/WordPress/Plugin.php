@@ -89,7 +89,8 @@ final class Plugin
     {
         $pages[] = ['slug' => self::SLUG, 'label' => __('Shipping', 'taxmod-shipping'), 'area' => 'outbound', 'capability' => ShippingRights::SHIP,
             'render' => static fn (): string => (new ShippingPage())->render()];
-        $pages[] = ['slug' => self::SETTINGS, 'label' => __('Shipping', 'taxmod-shipping'), 'area' => 'settings', 'capability' => \Taxmod\WordPress\Rights::CONFIGURE,
+        // Stefan 28.12.2026 (card «Ja, 6 Seiten»): the shipping settings stand under Einstellungen › Prozesse › Versand.
+        $pages[] = ['slug' => self::SETTINGS, 'label' => __('Shipping', 'taxmod-shipping'), 'area' => 'settings', 'process' => 'shipping', 'capability' => \Taxmod\WordPress\Rights::CONFIGURE,
             'render' => static fn (): string => (new SettingsPage())->render()];
 
         return $pages;

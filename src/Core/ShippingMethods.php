@@ -35,7 +35,7 @@ final class ShippingMethods
             }
 
             usort($prices, static fn (array $a, array $b): int => $a['from'] <=> $b['from']);
-            $out[(int) $id] = new ShippingMethod((int) $id, $first($values, 'label') ?: '#' . $id, $first($values, 'method_service'), $first($values, 'method_carrier'), $prices, $held);
+            $out[(int) $id] = new ShippingMethod((int) $id, $first($values, 'label') ?: '#' . $id, $first($values, 'method_service'), $first($values, 'method_carrier'), $prices, $held, (int) $first($values, 'method_letter'));
         }
 
         uasort($out, static fn (ShippingMethod $a, ShippingMethod $b): int => strcasecmp($a->name, $b->name));
@@ -58,6 +58,37 @@ final class ShippingMethods
         $tariff = self::TARIFFS[$code] ?? null;
 
         return $tariff === null ? [] : [['from' => '2026-01-01', 'amount' => $tariff[0]], ['from' => '2027-01-01', 'amount' => $tariff[1]]];
+    }
+
+    /**
+     * eBay's letter codes by the size of their letter (Stefan 28.12.: «Großbrief vom Maxi nicht unterscheiden»): the first is the
+     * smallest. They meet the letter products («Briefprodukte») ranked by their limits, so no name is matched (AR-2); «Deutsche Post
+     * Brief» names no format and gets none.
+     */
+    public const LETTER_RANK_OF_CODE = [
+        'DE_DEPOST_BRIEF_STANDARD' => 0,
+        'DE_DEPOST_BRIEF_KOMPAKT'  => 1,
+        'DE_DEPOST_BRIEF_GROSS'    => 2,
+        'DE_DEPOST_BRIEF_MAXI'     => 3,
+    ];
+
+    /**
+     * The letter products smallest first — by weight, then height, then area — as eBay's letter codes are ranked; [] unless there are
+     * exactly as many as codes, so a missing or extra product never links a wrong one.
+     *
+     * @param array<int, array{grams: int, edges: list<int>}> $limits letter product → its limits (edges in mm, longest first)
+     * @return list<int>
+     */
+    public static function lettersBySize(array $limits): array
+    {
+        if (count($limits) !== count(self::LETTER_RANK_OF_CODE)) {
+            return [];
+        }
+
+        $key = static fn (array $l): array => [$l['grams'], $l['edges'][2] ?? 0, ($l['edges'][0] ?? 0) * ($l['edges'][1] ?? 0)];
+        uksort($limits, static fn (int $a, int $b): int => [$key($limits[$a]), $a] <=> [$key($limits[$b]), $b]);
+
+        return array_keys($limits);
     }
 
     /** Stefan 07.12.: boards go as Großbrief — the first tariff to hold. @var array<string, array{float, float}> */

@@ -100,6 +100,7 @@ return [
         'Shipment'                                                                       => 'Sendung',
         'Shipment entered, but the stamp was not saved: %s'                              => 'Sendung eingetragen, die Marke aber nicht gespeichert: %s',
         'Shipping'                                                                       => 'Versand',
+        'Postage and label'                                                              => 'Porto und Etikett',
         'Shipping method'                                                                => 'Versandart',
         'Shipping methods'                                                               => 'Versandarten',
         'Shipping packaging from stock: fills in dimensions and weight (maximum weight). Everything stays editable.' => 'Versandverpackung aus dem Lager: füllt Maße und Gewicht (Höchstgewicht). Alles bleibt änderbar.',

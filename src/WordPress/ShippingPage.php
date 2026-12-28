@@ -138,7 +138,7 @@ final class ShippingPage
         // D-1515: one list of labels, the newest five here, all of them one click away.
         $sections[] = ['title' => __('Labels', 'taxmod-shipping'), 'html' => $this->labels(self::SHORT_LIST)];
 
-        return $this->page(__('Shipping', 'taxmod-shipping'), $sections);
+        return $this->page(__('Postage and label', 'taxmod-shipping'), $sections);
     }
 
     /**

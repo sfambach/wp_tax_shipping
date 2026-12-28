@@ -125,6 +125,21 @@ final class ShipmentsTest extends TestCase
         return Purchase::bought('x', new Rate('dhl', 'PAECK', 'Päckchen S', 419, false, 0), 'Max', ['reference' => 'SC1', 'pay_url' => 'https://www.dhl.de/p'], '2026-11-20 08:00:00');
     }
 
+    /** Stefan 28.12.2026: «Übergeben» reads the numbers of the shipments bought for a sale, the newest shipment first. */
+    public function testNumbersOfSalesComeFromTheNewestNumberedShipmentOfEachSale(): void
+    {
+        $f       = static fn (string $key): int => self::id('fields', $key);
+        $records = [
+            10 => [$f('shipment_sale') => ['501'], $f('shipment_number') => ['OLD1'], $f('shipment_carrier') => ['7']],
+            11 => [$f('shipment_sale') => ['501'], $f('shipment_number') => ['NEW1', 'NEW2'], $f('shipment_carrier') => ['8']],
+            12 => [$f('shipment_sale') => ['502'], $f('shipment_number') => [''], $f('shipment_carrier') => ['7']],
+            13 => [$f('shipment_sale') => ['503'], $f('shipment_number') => ['X3'], $f('shipment_carrier') => ['7']],
+        ];
+
+        self::assertSame([501 => ['carrier' => 'post', 'numbers' => ['NEW1', 'NEW2']]],
+            Shipments::numbersOfSales(self::roles(), $records, [7 => 'dhl', 8 => 'post'], [501, 502]));
+    }
+
     private static function id(string $group, string $key): int
     {
         $all = array_merge(ShipmentRoles::NODES, ShipmentRoles::FIELDS, ShipmentRoles::VALUES);

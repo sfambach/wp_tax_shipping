@@ -41,6 +41,12 @@ final class Plugin
     public const LABEL  = 'taxmod_shipping_label';
     public const CARRIERS = 'taxmod_shipping_carriers';
 
+    /**
+     * Stefan 28.12.2026: `apply_filters('taxmod_shipping_numbers_of_sales', [], list<int> $sales)` → sale id → ['carrier' => code,
+     * 'numbers' => list<string>], what a channel module reports when the sales module hands a parcel over.
+     */
+    public const NUMBERS_OF_SALES = 'taxmod_shipping_numbers_of_sales';
+
     public static function boot(): void
     {
         add_action('plugins_loaded', static function (): void {
@@ -59,6 +65,9 @@ final class Plugin
             // D-1632: the right «Versand» is this module's, not the modeller's.
             ShippingRights::boot();
             add_filter('taxmod_logistics_pages', self::pages(...));
+            add_filter(self::NUMBERS_OF_SALES, static fn (mixed $given, mixed $sales = []): array => is_array($sales) && $sales !== []
+                ? (new ShipmentStore())->numbersOfSales(array_values(array_filter(array_map('intval', $sales))))
+                : (is_array($given) ? $given : []), 10, 2);
             Contacts::register();
             LetterPrices::register();
             SizeClassStore::register();

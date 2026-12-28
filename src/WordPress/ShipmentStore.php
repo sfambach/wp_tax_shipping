@@ -40,6 +40,17 @@ final class ShipmentStore
         return Shipments::of($r, $records, $parts, $receivers, array_flip((new Settings())->carrierFirms()));
     }
 
+    /**
+     * @param list<int> $sales
+     * @return array<int, array{carrier: string, numbers: list<string>}> sale id → carrier code and tracking numbers
+     */
+    public function numbersOfSales(array $sales): array
+    {
+        $r = self::roles();
+
+        return $sales === [] ? [] : Shipments::numbersOfSales($r, $this->door()->records($r->node('shipment')), array_flip((new Settings())->carrierFirms()), $sales);
+    }
+
     public function find(int $id): ?Purchase
     {
         return $this->all()[$id] ?? null;

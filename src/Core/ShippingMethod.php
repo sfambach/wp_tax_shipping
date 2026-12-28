@@ -19,6 +19,8 @@ final class ShippingMethod
         public readonly string $carrier,
         public readonly array $prices,
         public readonly array $parts = [],
+        /** The letter product («Briefprodukt») whose format the method keeps, 0 when none is linked. */
+        public readonly int $letter = 0,
     ) {
     }
 
@@ -34,6 +36,18 @@ final class ShippingMethod
         }
 
         return $found;
+    }
+
+    /** @return array{from: string, amount: float}|null the first price after that day (Y-m-d), null when none is entered ahead */
+    public function nextPrice(string $day): ?array
+    {
+        foreach ($this->prices as $price) {
+            if ($price['from'] > $day) {
+                return $price;
+            }
+        }
+
+        return null;
     }
 
     /** @return array{id: int, name: string, service: string, carrier: string, price: ?float, prices: list<array{from: string, amount: float}>} */

@@ -75,6 +75,28 @@ final class ShippingMethodsTest extends TestCase
         self::assertNull(ShippingMethods::correction($method('Deutsche Post Brief Groß', 'DE_DEPOST_BRIEF_GROSS', [])), 'empty: filled by the takeover');
     }
 
+    /** Stefan 28.12.: a choice names the price entered ahead, and eBay's four letter codes their letter product (format). */
+    public function testNextPriceAndLetterOfCode(): void
+    {
+        $method = new \TaxmodShipping\Core\ShippingMethod(1, 'Deutsche Post Brief Groß', 'DE_DEPOST_BRIEF_GROSS', '',
+            [['from' => '2026-01-01', 'amount' => 1.8], ['from' => '2027-01-01', 'amount' => 2.35]], [], 87127);
+
+        self::assertSame(1.8, $method->priceOn('2026-12-28'));
+        self::assertSame(['from' => '2027-01-01', 'amount' => 2.35], $method->nextPrice('2026-12-28'));
+        self::assertNull($method->nextPrice('2027-01-01'), 'nothing entered after it');
+        self::assertSame(87127, $method->letter);
+        self::assertArrayNotHasKey('DE_DeutschePostBrief', ShippingMethods::LETTER_RANK_OF_CODE, '«Deutsche Post Brief» names no format');
+
+        // Live 28.12.: Standard 20 g, Kompakt 50 g, Groß 500 g, Maxi 1000 g — given in any order, ranked by their limits.
+        $limits = [87133 => ['grams' => 1000, 'edges' => [353, 250, 50]], 87115 => ['grams' => 20, 'edges' => [235, 125, 5]],
+            87127 => ['grams' => 500, 'edges' => [353, 250, 20]], 87121 => ['grams' => 50, 'edges' => [235, 125, 10]]];
+        $ranked = ShippingMethods::lettersBySize($limits);
+        self::assertSame([87115, 87121, 87127, 87133], $ranked);
+        self::assertSame(87127, $ranked[ShippingMethods::LETTER_RANK_OF_CODE['DE_DEPOST_BRIEF_GROSS']]);
+        self::assertSame(87133, $ranked[ShippingMethods::LETTER_RANK_OF_CODE['DE_DEPOST_BRIEF_MAXI']]);
+        self::assertSame([], ShippingMethods::lettersBySize(array_slice($limits, 0, 3, true)), 'one missing: nothing linked');
+    }
+
     /** Stefan 22.12.: the «+» of a chooser of «Versandarten» leads to Einstellungen › Versand; other nodes keep their address. */
     public function testPlusOfShippingMethodsLeadsToTheSettings(): void
     {

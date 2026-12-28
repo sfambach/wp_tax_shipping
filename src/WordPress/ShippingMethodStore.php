@@ -4,6 +4,7 @@ namespace TaxmodShipping\WordPress;
 
 use Taxmod\WordPress\ModelDoor;
 use TaxmodShipping\Core\ShippingMethod;
+use TaxmodShipping\Core\Packagings;
 use TaxmodShipping\Core\ShippingMethods;
 
 /**
@@ -43,9 +44,86 @@ final class ShippingMethodStore
         add_filter(self::OF_SERVICE, static fn (mixed $previous, mixed $service = ''): mixed => (is_int($previous) && $previous > 0) || ShipmentStore::roles()->optional('shipping_method') === 0
             ? $previous
             : self::shared()->ofService(is_string($service) ? $service : ''), 10, 2);
+        // Stefan 28.12. («so kann ich Großbrief vom Maxi nicht unterscheiden»): each method a choice offers says today's price, the next
+        // one entered ahead and, for a letter, its format — in the offer's «Versandarten» and wherever else methods are chosen.
+        add_filter(self::OFFER_WORDS, static fn (mixed $words, int $node = 0, array $records = []): mixed => $node <= 0 || $node !== ShipmentStore::roles()->optional('shipping_method')
+            ? $words
+            : (is_array($words) ? $words : []) + self::shared()->words(array_values(array_filter(array_map('intval', $records)))), 10, 3);
         // Stefan 22.12. («versandart + macht nix»): methods come from eBay's services, never by hand — the «+» of a chooser of
         // «Versandarten» leads to Einstellungen › Versand, where «Take over shipping methods from eBay» makes them.
         add_filter(self::CREATE_URL, static fn (mixed $url, int $node = 0): mixed => self::createUrl($url, $node, ShipmentStore::roles()->optional('shipping_method'), SettingsPage::url() . '#taxship-methods'), 5, 2);
+    }
+
+    /** The modeller's `taxmod_offer_words`: words after the records a choice offers. */
+    public const OFFER_WORDS = 'taxmod_offer_words';
+
+    /**
+     * What tells the methods apart in a choice: «1,80 € · ab 01.01.2027 2,35 € · bis 35,3 × 25 × 2 cm, 500 g»; «ohne Preis» where none
+     * holds today. The letter formats are read in two queries whatever the number of methods (CD-7).
+     *
+     * @param list<int> $ids
+     * @return array<int, string>
+     */
+    public function words(array $ids): array
+    {
+        $all     = $this->all();
+        $day     = current_time('Y-m-d');
+        $formats = $this->letterFormats();
+        $out     = [];
+
+        foreach ($ids as $id) {
+            $method = $all[$id] ?? null;
+
+            if ($method === null) {
+                continue;
+            }
+
+            $now   = $method->priceOn($day);
+            $next  = $method->nextPrice($day);
+            $parts = [$now === null ? __('no price', 'taxmod-shipping') : self::euro($now)];
+
+            if ($next !== null) {
+                /* translators: 1: date, 2: price */
+                $parts[] = sprintf(__('from %1$s %2$s', 'taxmod-shipping'), date_i18n('d.m.Y', (int) strtotime($next['from'])), self::euro($next['amount']));
+            }
+
+            if (isset($formats[$method->letter])) {
+                $parts[] = $formats[$method->letter];
+            }
+
+            $out[$id] = implode(' · ', $parts);
+        }
+
+        return $out;
+    }
+
+    private static function euro(float $amount): string
+    {
+        return number_format_i18n($amount, 2) . ' €';
+    }
+
+    /** @var array<int, string>|null letter product → «bis 35,3 × 25 × 2 cm, 500 g» */
+    private ?array $formats = null;
+
+    /** @return array<int, string> */
+    private function letterFormats(): array
+    {
+        if ($this->formats !== null) {
+            return $this->formats;
+        }
+
+        $out = [];
+
+        foreach ($this->letterLimits() as $id => ['grams' => $grams, 'edges' => $edges]) {
+            $size = implode(' × ', array_map(static fn (int $mm): string => rtrim(rtrim(number_format_i18n($mm / 10, 1), '0'), ',.'), $edges));
+
+            if ($size !== '' || $grams > 0) {
+                /* translators: 1: largest size such as «35,3 × 25 × 2 cm», 2: weight such as «500 g» */
+                $out[$id] = trim(sprintf(__('up to %1$s %2$s', 'taxmod-shipping'), $size === '' ? '' : $size . ' cm' . ($grams > 0 ? ',' : ''), $grams > 0 ? number_format_i18n($grams) . ' g' : ''));
+            }
+        }
+
+        return $this->formats = $out;
     }
 
     /** The modeller's `taxmod_record_create_url` (D-1666): where a record of a node is made from a record dialog. */
@@ -197,6 +275,7 @@ final class ShippingMethodStore
 
         $changes = [];
         $n       = 0;
+        $letters = $this->letterProducts();
 
         foreach ($services as $code => $service) {
             $code = (string) $code;
@@ -207,9 +286,16 @@ final class ShippingMethodStore
 
             $prices = self::priceParts(ShippingMethods::tariffFor($code));
 
+            $letter = $letters[ShippingMethods::LETTER_RANK_OF_CODE[$code] ?? -1] ?? 0;
+
             if (isset($known[$code])) {
-                if ($known[$code]->prices === [] && $prices !== []) {
-                    $changes[] = ['op' => 'set_values', 'record' => (string) $known[$code]->id, 'values' => [(string) $r->optional('method_prices') => $prices]];
+                $fill = array_filter([
+                    (string) $r->optional('method_prices') => $known[$code]->prices === [] ? $prices : [],
+                    (string) $r->optional('method_letter') => $known[$code]->letter === 0 && $letter > 0 ? (string) $letter : '',
+                ], static fn (mixed $v): bool => $v !== '' && $v !== []);
+
+                if ($fill !== []) {
+                    $changes[] = ['op' => 'set_values', 'record' => (string) $known[$code]->id, 'values' => $fill];
                     ++$n;
                 }
 
@@ -223,6 +309,7 @@ final class ShippingMethodStore
                 (string) $r->optional('method_service') => $code,
                 (string) $r->optional('method_carrier') => $service['carrier'],
                 (string) $r->optional('method_prices')  => $prices,
+                (string) $r->optional('method_letter')  => $letter > 0 ? (string) $letter : '',
             ], static fn (mixed $v): bool => $v !== '' && $v !== [])];
         }
 
@@ -233,6 +320,47 @@ final class ShippingMethodStore
         $this->all = null;
 
         return $n;
+    }
+
+    /** @return list<int> the letter products smallest first, for linking eBay's letter codes (28.12.); [] without the roles */
+    private function letterProducts(): array
+    {
+        $r = ShipmentStore::roles();
+
+        return $r->optional('letter_product') === 0 || $r->optional('method_letter') === 0 ? [] : ShippingMethods::lettersBySize($this->letterLimits());
+    }
+
+    /** @var array<int, array{grams: int, edges: list<int>}>|null letter product → its limits, read once (CD-7) */
+    private ?array $limits = null;
+
+    /** @return array<int, array{grams: int, edges: list<int>}> */
+    private function letterLimits(): array
+    {
+        if ($this->limits !== null) {
+            return $this->limits;
+        }
+
+        $r = ShipmentStore::roles();
+
+        if ($r->optional('letter_product') === 0) {
+            return $this->limits = [];
+        }
+
+        $door    = ModelDoor::shared();
+        $records = $door->records($r->optional('letter_product'));
+        $roles   = ['letter_max_length', 'letter_max_width', 'letter_max_height', 'letter_max_weight'];
+        $parts   = self::pointedAt($records, array_map(static fn (string $role): int => $r->optional($role), $roles));
+        $parts   = $parts === [] ? [] : $door->valuesOf($parts);
+        $out     = [];
+
+        foreach ($records as $id => $values) {
+            $part  = static fn (string $role): array => $parts[(int) (($values[$r->optional($role)] ?? [])[0] ?? 0)] ?? [];
+            $edges = array_values(array_filter([Packagings::scaled($r, $part('letter_max_length'), -3), Packagings::scaled($r, $part('letter_max_width'), -3), Packagings::scaled($r, $part('letter_max_height'), -3)]));
+            rsort($edges);
+            $out[(int) $id] = ['grams' => Packagings::scaled($r, $part('letter_max_weight'), 0), 'edges' => $edges];
+        }
+
+        return $this->limits = $out;
     }
 
     /**

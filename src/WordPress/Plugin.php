@@ -87,8 +87,9 @@ final class Plugin
      */
     public static function pages(array $pages): array
     {
-        $pages[] = ['slug' => self::SLUG, 'label' => __('Shipping', 'taxmod-shipping'), 'area' => 'outbound', 'capability' => ShippingRights::SHIP,
-            'render' => static fn (): string => (new ShippingPage())->render()];
+        // Stefan 28.12.2026: postage and label are part of «Versand › Packen»; the page is opened from there, no menu point of its own.
+        $pages[] = ['slug' => self::SLUG, 'label' => __('Postage and label', 'taxmod-shipping'), 'area' => 'outbound', 'path' => [__('Shipping', 'taxmod-shipping')],
+            'hidden' => true, 'capability' => ShippingRights::SHIP, 'render' => static fn (): string => (new ShippingPage())->render()];
         // Stefan 28.12.2026 (card «Ja, 6 Seiten»): the shipping settings stand under Einstellungen › Prozesse › Versand.
         $pages[] = ['slug' => self::SETTINGS, 'label' => __('Shipping', 'taxmod-shipping'), 'area' => 'settings', 'process' => 'shipping', 'capability' => \Taxmod\WordPress\Rights::CONFIGURE,
             'render' => static fn (): string => (new SettingsPage())->render()];

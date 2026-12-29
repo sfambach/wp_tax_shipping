@@ -110,7 +110,7 @@ return [
         'Street'                                                                         => 'Straße',
         'no price'                                                                       => 'ohne Preis',
         'from %1$s %2$s'                                                                 => 'ab %1$s %2$s',
-        'up to %1$s %2$s'                                                                => 'bis %1$s %2$s',
+        'up to %s'                                                                       => 'bis %s',
         'Take over shipping methods from eBay'                                           => 'Versandarten von eBay übernehmen',
         'Template'                                                                       => 'Vorlage',
         'The contact that «Shipments» names as the service.'                           => 'Der Kontakt, der in «Sendungen» als Dienst steht.',

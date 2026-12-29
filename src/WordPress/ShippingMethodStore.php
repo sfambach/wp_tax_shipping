@@ -68,58 +68,98 @@ final class ShippingMethodStore
     {
         $all     = $this->all();
         $day     = current_time('Y-m-d');
+        $methods = array_values(array_filter(array_map(static fn (int $id): ?ShippingMethod => $all[$id] ?? null, $ids)));
+        $amounts = $this->priceWords($methods);
         $formats = $this->letterFormats();
         $out     = [];
 
-        foreach ($ids as $id) {
-            $method = $all[$id] ?? null;
-
-            if ($method === null) {
-                continue;
-            }
-
-            $now   = $method->priceOn($day);
+        foreach ($methods as $method) {
+            $now   = self::partOn($method, $day);
             $next  = $method->nextPrice($day);
-            $parts = [$now === null ? __('no price', 'taxmod-shipping') : self::euro($now)];
+            $parts = [$now === null ? __('no price', 'taxmod-shipping') : ($amounts[$now] ?? '')];
 
-            if ($next !== null) {
-                /* translators: 1: date, 2: price */
-                $parts[] = sprintf(__('from %1$s %2$s', 'taxmod-shipping'), date_i18n('d.m.Y', (int) strtotime($next['from'])), self::euro($next['amount']));
+            if ($next !== null && ($word = $amounts[self::partFrom($method, $next['from'])] ?? '') !== '') {
+                /* translators: 1: date, 2: price as the modeller shows it */
+                $parts[] = sprintf(__('from %1$s %2$s', 'taxmod-shipping'), date_i18n(get_option('date_format') ?: 'd.m.Y', (int) strtotime($next['from'])), $word);
             }
 
             if (isset($formats[$method->letter])) {
                 $parts[] = $formats[$method->letter];
             }
 
-            $out[$id] = implode(' · ', $parts);
+            $out[$method->id] = implode(' · ', array_filter($parts));
         }
 
         return $out;
     }
 
-    private static function euro(float $amount): string
+    /** The price record that holds on that day, null when none does. */
+    private static function partOn(ShippingMethod $method, string $day): ?int
     {
-        return number_format_i18n($amount, 2) . ' €';
+        $found = null;
+
+        foreach ($method->parts as $part) {
+            if ($part['from'] <= $day && ($found === null || $part['from'] >= $found['from'])) {
+                $found = $part;
+            }
+        }
+
+        return $found === null ? null : $found['price'];
     }
 
-    /** @var array<int, string>|null letter product → «bis 35,3 × 25 × 2 cm, 500 g» */
+    private static function partFrom(ShippingMethod $method, string $from): int
+    {
+        foreach ($method->parts as $part) {
+            if ($part['from'] === $from) {
+                return $part['price'];
+            }
+        }
+
+        return 0;
+    }
+
+    /**
+     * Design check 29.12. (G21): the amounts as the modeller shows them, currency from the record — one run for all (CD-7).
+     *
+     * @param list<ShippingMethod> $methods
+     * @return array<int, string> price record → «1,80 €»
+     */
+    private function priceWords(array $methods): array
+    {
+        $field  = ShipmentStore::roles()->optional('price_valid_amount');
+        $prices = array_values(array_unique(array_merge([], ...array_map(static fn (ShippingMethod $m): array => array_column($m->parts, 'price'), $methods))));
+
+        return $field === 0 || $prices === [] ? [] : (ModelDoor::shared()->fieldWords($prices, [$field])[$field] ?? []);
+    }
+
+    /** @var array<int, string>|null letter product → «bis 35,3 cm × 25 cm × 2 cm, 500 g» */
     private ?array $formats = null;
 
-    /** @return array<int, string> */
+    /**
+     * The letter products' limits as the modeller shows them (G21: value and unit from the record, nothing formatted here).
+     *
+     * @return array<int, string>
+     */
     private function letterFormats(): array
     {
         if ($this->formats !== null) {
             return $this->formats;
         }
 
-        $out = [];
+        $r       = ShipmentStore::roles();
+        $letters = array_keys($this->letterLimits());
+        $edges   = array_values(array_filter(array_map(static fn (string $role): int => $r->optional($role), ['letter_max_length', 'letter_max_width', 'letter_max_height'])));
+        $weight  = $r->optional('letter_max_weight');
+        $words   = $letters === [] ? [] : ModelDoor::shared()->fieldWords($letters, array_values(array_filter([...$edges, $weight])));
+        $out     = [];
 
-        foreach ($this->letterLimits() as $id => ['grams' => $grams, 'edges' => $edges]) {
-            $size = implode(' × ', array_map(static fn (int $mm): string => rtrim(rtrim(number_format_i18n($mm / 10, 1), '0'), ',.'), $edges));
+        foreach ($letters as $id) {
+            $size  = implode(' × ', array_filter(array_map(static fn (int $field): string => trim((string) ($words[$field][$id] ?? '')), $edges)));
+            $grams = $weight > 0 ? trim((string) ($words[$weight][$id] ?? '')) : '';
 
-            if ($size !== '' || $grams > 0) {
-                /* translators: 1: largest size such as «35,3 × 25 × 2 cm», 2: weight such as «500 g» */
-                $out[$id] = trim(sprintf(__('up to %1$s %2$s', 'taxmod-shipping'), $size === '' ? '' : $size . ' cm' . ($grams > 0 ? ',' : ''), $grams > 0 ? number_format_i18n($grams) . ' g' : ''));
+            if ($size !== '' || $grams !== '') {
+                /* translators: the letter's largest size and weight as the modeller shows them, such as «35,3 cm × 25 cm × 2 cm, 500 g» */
+                $out[$id] = sprintf(__('up to %s', 'taxmod-shipping'), implode(', ', array_filter([$size, $grams])));
             }
         }
 

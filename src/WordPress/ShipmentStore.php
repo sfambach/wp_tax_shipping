@@ -40,15 +40,29 @@ final class ShipmentStore
         return Shipments::of($r, $records, $parts, $receivers, array_flip((new Settings())->carrierFirms()));
     }
 
+    /**
+     * @param list<int> $sales
+     * @return array<int, array{carrier: string, numbers: list<string>}> sale id → carrier code and tracking numbers
+     */
+    public function numbersOfSales(array $sales): array
+    {
+        $r = self::roles();
+
+        return $sales === [] ? [] : Shipments::numbersOfSales($r, $this->door()->records($r->node('shipment')), array_flip((new Settings())->carrierFirms()), $sales);
+    }
+
     public function find(int $id): ?Purchase
     {
         return $this->all()[$id] ?? null;
     }
 
-    /** One act: a typed receiver becomes a contact, the purchase a record of «Sendungen». @return int the record id */
-    public function add(Purchase $purchase, Parcel $parcel, int|Address $receiver, int $sender, int $carrierFirm): int
+    /**
+     * One act: a typed receiver becomes a contact, the purchase a record of «Sendungen». 2.0 item 64 (provisional): opened from a
+     * sale, the shipment names it in «Verkauf» (149000110532). @return int the record id
+     */
+    public function add(Purchase $purchase, ?Parcel $parcel, int|Address $receiver, int $sender, int $carrierFirm, int $sale = 0): int
     {
-        $answer = $this->door()->write((new ShipmentChanges(self::roles()))->bought($purchase, $parcel, $receiver, $sender, $carrierFirm));
+        $answer = $this->door()->write((new ShipmentChanges(self::roles()))->bought($purchase, $parcel, $receiver, $sender, $carrierFirm, $sale));
 
         return (int) ($answer['refs']['shipment'] ?? 0);
     }
@@ -65,6 +79,6 @@ final class ShipmentStore
 
     private function door(): ModelDoor
     {
-        return $this->door ??= new ModelDoor();
+        return $this->door ??= ModelDoor::shared();
     }
 }
